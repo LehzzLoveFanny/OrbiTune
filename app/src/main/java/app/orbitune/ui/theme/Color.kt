@@ -1,0 +1,45 @@
+package app.orbitune.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Shared OrbiTune Obsidian & Liquid Silver Chrome accents (aligned with orbitune_icon.png)
+val SilverBluePrimary = Color(0xFF5D9CFF)
+val SilverBlueLight = Color(0xFFB6D2FF)
+val SilverBlueGlow = Color(0xFFDCEBFF)
+val SilverBlueSoft = Color(0xFFEDF4FF)
+
+// 1. Platinum Frost (Crisp Silver-White studio light)
+val WhiteBackground = Color(0xFFF3F6FB)
+val WhiteSurface = Color(0xFFFFFFFF)
+val WhiteSurfaceElevated = Color(0xFFE9EFF8)
+val WhiteFloatingBar = Color(0xF5F8FBFF)
+val WhiteTextPrimary = Color(0xFF0C1018)
+val WhiteTextSecondary = Color(0xFF535E73)
+val WhiteDivider = Color(0x1C3A4E70)
+
+// 2. Orbital Slate (Charcoal metal with luminous silver trim)
+val CharcoalBackground = Color(0xFF151821)
+val CharcoalSurface = Color(0xFF1D222E)
+val CharcoalSurfaceElevated = Color(0xFF272D3D)
+val CharcoalFloatingBar = Color(0xF01C212D)
+val CharcoalTextPrimary = Color(0xFFF5F8FF)
+val CharcoalTextSecondary = Color(0xFFA6B2C8)
+val CharcoalDivider = Color(0x28D2E2FF)
+
+// 3. Obsidian Orbit (Signature OrbiTune theme matching the black + liquid-silver icon)
+val DarkOrigBackground = Color(0xFF07090E)
+val DarkOrigSurface = Color(0xFF10141D)
+val DarkOrigSurfaceElevated = Color(0xFF181E2C)
+val DarkOrigFloatingBar = Color(0xF2121722)
+val DarkOrigTextPrimary = Color(0xFFF7FAFF)
+val DarkOrigTextSecondary = Color(0xFF9EAAC2)
+val DarkOrigDivider = Color(0x2BDCE8FF)
+
+// 4. Pure Eclipse AMOLED (Deep 0-nit black + chrome silver rings)
+val AmoledBackground = Color(0xFF000000)
+val AmoledSurface = Color(0xFF090B10)
+val AmoledSurfaceElevated = Color(0xFF131722)
+val AmoledFloatingBar = Color(0xF50B0D13)
+val AmoledTextPrimary = Color(0xFFFFFFFF)
+val AmoledTextSecondary = Color(0xFF99A5BC)
+val AmoledDivider = Color(0x2CDCE8FF)

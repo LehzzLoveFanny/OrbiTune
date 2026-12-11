@@ -1,0 +1,6 @@
+{
+  "name": "OrbiTune",
+  "description": "Clean iOS 26-inspired music streaming app powered by YouTube Music with per-word lyrics, offline cache downloads, and customizable Dynamic Island.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

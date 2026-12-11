@@ -1,0 +1,405 @@
+package app.orbitune.data.model
+
+import com.lehzz.lyrics.LyricsFormat
+import com.maxrave.kotlinytmusicscraper.models.AlbumItem
+import com.maxrave.kotlinytmusicscraper.models.ArtistItem
+import com.maxrave.kotlinytmusicscraper.models.PlaylistItem
+import com.maxrave.kotlinytmusicscraper.models.SongItem
+import com.maxrave.kotlinytmusicscraper.models.VideoItem
+import com.maxrave.kotlinytmusicscraper.models.YTItem
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class Track(
+    val id: String,
+    val title: String,
+    val artist: String,
+    val artistId: String? = null,
+    val album: String? = null,
+    val albumId: String? = null,
+    val durationSec: Int = 0,
+    val thumbnailUrl: String = "",
+    val isLocal: Boolean = false,
+    val localUri: String? = null,
+) {
+    val shareLink: String
+        get() = if (isLocal) title else "https://music.youtube.com/watch?v=$id"
+}
+
+fun SongItem.toTrack(): Track =
+    Track(
+        id = id,
+        title = title,
+        artist = artists.joinToString(", ") { it.name }.ifBlank { "Unknown Artist" },
+        artistId = artists.firstOrNull { !it.id.isNullOrBlank() }?.id,
+        album = album?.name,
+        albumId = album?.id?.takeIf { it.isNotBlank() },
+        durationSec = duration ?: 0,
+        thumbnailUrl = thumbnail,
+    )
+
+fun VideoItem.toTrack(): Track =
+    Track(
+        id = id,
+        title = title,
+        artist = artists.joinToString(", ") { it.name }.ifBlank { "Unknown Artist" },
+        artistId = artists.firstOrNull { !it.id.isNullOrBlank() }?.id,
+        album = album?.name,
+        albumId = album?.id?.takeIf { it.isNotBlank() },
+        durationSec = duration ?: 0,
+        thumbnailUrl = thumbnail,
+    )
+
+fun YTItem.toTrackOrNull(): Track? =
+    when (this) {
+        is SongItem -> toTrack()
+        is VideoItem -> toTrack()
+        else -> null
+    }
+
+enum class AppThemeMode(val label: String, val subtitle: String) {
+    WHITE("White", "Terang bersih ala iOS 26"),
+    CHARCOAL("Hitam Abu", "Hitam keabu-abuan lembut"),
+    DARK_ORIGINAL("Hitam Original", "Gelap klasik kontras seimbang"),
+    AMOLED("Hitam AMOLED", "Hitam pekat hemat layar OLED"),
+}
+
+enum class AudioQuality(val label: String, val description: String) {
+    LOW("Rendah (~64 kbps)", "Hemat kuota, loading cepat"),
+    MEDIUM("Sedang (~128 kbps)", "Seimbang untuk streaming harian"),
+    HIGH("Tinggi (Maksimal)", "Kualitas audio terbaik yang tersedia"),
+}
+
+enum class DynamicIslandStyle(val label: String) {
+    IOS_CLASSIC("iOS Klasik"),
+    GRADIENT_DUO("Gradien 2 Warna"),
+    LIQUID_GLASS("Liquid Glass"),
+    VINYL_NEON("Vinyl Neon"),
+}
+
+@Serializable
+data class DynamicIslandConfig(
+    val enabled: Boolean = true,
+    val style: DynamicIslandStyle = DynamicIslandStyle.LIQUID_GLASS,
+    val scale: Float = 1.0f,
+    val fontColorArgb: Long = 0xFFFFFFFFL,
+    val accentColorArgb: Long = 0xFF5A9DF8L,
+    val accentSecondaryArgb: Long = 0xFF9AC5FFL,
+    val showMiniLyrics: Boolean = true,
+    val showVinylDisc: Boolean = true,
+    val showSpectrum: Boolean = true,
+)
+
+enum class RepeatMode {
+    OFF,
+    ALL,
+    ONE,
+}
+
+enum class SeekBarStyle {
+    CLASSIC_CAPSULE,
+    WAVEFORM_BARS,
+    NEON_GLOW,
+    SEGMENTED_DOTS,
+}
+
+enum class PlayerFontPreset(
+    val resKey: String?,
+    val defaultDisplayName: String,
+    val isSerifFamily: Boolean,
+) {
+    SYSTEM_DEFAULT(null, "Default", false),
+    SANSERIFFIC("sanseriffic", "Sanseriffic", false),
+    ROMAN_SERIF("roman_serif", "Roman Serif", true),
+    NEGARA_SERIF("negara_serif", "Negara Serif", true),
+    TRUEBO_SERIF("truebo_serif", "Truebo Serif", true),
+    URSA_SERIF("ursa_serif", "Ursa Serif", true),
+    CUSTOM(null, "Custom", false),
+}
+
+enum class LandscapeLyricsSide {
+    LEFT,
+    RIGHT,
+}
+
+enum class NowPlayingCoverStyle {
+    FULL_BLEED_TOP,
+    CLASSIC_CARD,
+    VINYL_DISC,
+}
+
+enum class AppearancePreset {
+    MINIMAL_LIGHT,
+    AMOLED_DARK,
+    SERIF_CLASSIC,
+    RESET_DEFAULT,
+}
+
+enum class LyricsRenderEngine {
+    CLASSIC,
+    V2_WORD_BY_WORD,
+    ENHANCED_GLOW,
+}
+
+enum class PlaybackEffectPreset {
+    NORMAL,
+    SLOWED_REVERB,
+    NIGHTCORE,
+    SPATIAL_8D,
+    CUSTOM,
+}
+
+enum class ThemeAccentMode {
+    DYNAMIC_COVER,
+    LIQUID_SILVER,
+    MIDNIGHT_ORBIT,
+    NEON_AURORA,
+}
+
+enum class AudioRouteType {
+    SPEAKER,
+    WIRED,
+    BLUETOOTH,
+}
+
+@Serializable
+data class DeviceEqProfile(
+    val route: AudioRouteType,
+    val enabled: Boolean = false,
+    val bassStrength: Int = 0,
+    val bandLevels: List<Short> = emptyList(),
+)
+
+@Serializable
+data class TrackTagOverride(
+    val trackId: String,
+    val customTitle: String? = null,
+    val customArtist: String? = null,
+    val customAlbum: String? = null,
+    val customArtworkUri: String? = null,
+)
+
+@Serializable
+data class PlaybackSessionSnapshot(
+    val queue: List<Track> = emptyList(),
+    val currentIndex: Int = -1,
+    val positionMs: Long = 0L,
+    val shuffleEnabled: Boolean = false,
+    val repeatMode: RepeatMode = RepeatMode.OFF,
+    val savedAtMs: Long = 0L,
+)
+
+@Serializable
+data class AmbientSoundscapeState(
+    val enabled: Boolean = false,
+    val rainLevel: Float = 0.45f,
+    val wavesLevel: Float = 0f,
+    val vinylLevel: Float = 0.25f,
+    val cafeLevel: Float = 0f,
+    val masterVolume: Float = 0.70f,
+)
+
+@Serializable
+data class SongMoment(
+    val id: Long = 0L,
+    val trackId: String,
+    val timestampMs: Long,
+    val label: String,
+    val createdAt: Long = 0L,
+)
+
+@Serializable
+data class NowPlayingConfig(
+    val seekBarStyle: SeekBarStyle = SeekBarStyle.CLASSIC_CAPSULE,
+    val fontPreset: PlayerFontPreset = PlayerFontPreset.SYSTEM_DEFAULT,
+    val fontWeightLevel: Int = 700,
+    val customFontPath: String? = null,
+    val customFontName: String? = null,
+    val landscapeLyricsSide: LandscapeLyricsSide = LandscapeLyricsSide.RIGHT,
+    val bottomBlurEnabled: Boolean = true,
+    val mainTextScale: Float = 1.0f,
+    val lyricTextScale: Float = 1.0f,
+    val lyricsTranslationEnabled: Boolean = false,
+    val lyricsTranslationLang: String = "id",
+    val lyricsRomanizationEnabled: Boolean = false,
+    val lyricsSyncOffsetMs: Long = 0L,
+    val lockScreenLyricsEnabled: Boolean = false,
+    val lockScreenFullModeEnabled: Boolean = false,
+    val nowPlayingCoverStyle: NowPlayingCoverStyle = NowPlayingCoverStyle.FULL_BLEED_TOP,
+    val lyricsRenderEngine: LyricsRenderEngine = LyricsRenderEngine.V2_WORD_BY_WORD,
+    val lyricsZenAutoHide: Boolean = true,
+    val ambientMotionEnabled: Boolean = true,
+    val visualizerBackdropEnabled: Boolean = true,
+    val themeAccentMode: ThemeAccentMode = ThemeAccentMode.DYNAMIC_COVER,
+)
+
+@Serializable
+data class AudioPlaybackConfig(
+    val wifiQuality: AudioQuality = AudioQuality.HIGH,
+    val cellularQuality: AudioQuality = AudioQuality.MEDIUM,
+    val crossfadeSec: Int = 0,
+    val volumeNormalization: Boolean = false,
+    val smartAutoplayEnabled: Boolean = true,
+    val playbackSpeed: Float = 1.0f,
+    val playbackPitch: Float = 1.0f,
+    val reverbEnabled: Boolean = false,
+    val spatial8dEnabled: Boolean = false,
+    val effectPreset: PlaybackEffectPreset = PlaybackEffectPreset.NORMAL,
+    val vocalReducerEnabled: Boolean = false,
+    val shakeToSkipEnabled: Boolean = false,
+    val volumeKeySkipEnabled: Boolean = false,
+    val autoEqProfileEnabled: Boolean = true,
+)
+
+data class HomeShelf(
+    val title: String,
+    val items: List<YTItem>,
+)
+
+data class ChartSummary(
+    val id: String,
+    val name: String,
+    val country: String,
+    val description: String,
+    val playlistId: String,
+)
+
+data class HomeFeed(
+    val mixedForYou: List<HomeShelf> = emptyList(),
+    val newReleases: List<AlbumItem> = emptyList(),
+    val newMusicVideos: List<VideoItem> = emptyList(),
+    val charts: List<ChartSummary> = emptyList(),
+    val moodCategories: List<com.maxrave.kotlinytmusicscraper.pages.MoodAndGenres> = emptyList(),
+    val error: String? = null,
+)
+
+data class LyricLineUi(
+    val startMs: Long,
+    val text: String,
+    val words: List<LyricsFormat.WordTiming> = emptyList(),
+    val translatedText: String? = null,
+    val romanizedText: String? = null,
+    val endMs: Long = 0L,
+    val isInstrumental: Boolean = false,
+    val singers: List<String> = emptyList(),
+    val alignment: Int = 0, // 0 = Start (Vocal 1), 1 = End (Vocal 2), 2 = Center (Chorus/All)
+)
+
+data class LyricsState(
+    val trackId: String? = null,
+    val isLoading: Boolean = false,
+    val isTranslating: Boolean = false,
+    val translationLang: String? = null,
+    val lines: List<LyricLineUi> = emptyList(),
+    val hasWordTimings: Boolean = false,
+    val plainFallback: String? = null,
+    val activeLineIndex: Int = -1,
+    val activeWordIndex: Int = -1,
+    val providerName: String? = null,
+    val isSearchingManual: Boolean = false,
+    val manualSearchError: String? = null,
+)
+
+data class TopTrackStat(
+    val trackId: String,
+    val title: String,
+    val artist: String,
+    val thumbnailUrl: String,
+    val playCount: Int,
+    val totalMs: Long,
+)
+
+data class TopArtistStat(
+    val artist: String,
+    val playCount: Int,
+    val totalMs: Long,
+    val thumbnailUrl: String,
+)
+
+data class DailyListeningStat(
+    val dayKey: String,
+    val label: String,
+    val totalMs: Long,
+    val playCount: Int,
+)
+
+data class RecapUiState(
+    val totalListeningMs: Long = 0L,
+    val totalPlays: Int = 0,
+    val uniqueTracks: Int = 0,
+    val activeDaysStreak: Int = 0,
+    val topTracks: List<TopTrackStat> = emptyList(),
+    val topArtists: List<TopArtistStat> = emptyList(),
+    val weeklyBreakdown: List<DailyListeningStat> = emptyList(),
+)
+
+data class SleepTimerState(
+    val isActive: Boolean = false,
+    val remainingMillis: Long = 0L,
+    val finishCurrentSong: Boolean = false,
+)
+
+data class EqBandUi(
+    val index: Short,
+    val centerFreqHz: Int,
+    val minLevelMb: Short,
+    val maxLevelMb: Short,
+    val levelMb: Short,
+)
+
+data class EqualizerState(
+    val enabled: Boolean = false,
+    val isAvailable: Boolean = false,
+    val bands: List<EqBandUi> = emptyList(),
+    val presets: List<String> = emptyList(),
+    val currentPresetIndex: Int = -1,
+    val bassBoostStrength: Int = 0, // 0..1000
+    val trebleBoostMb: Int = 0,
+)
+
+data class UserAccountState(
+    val isLoggedIn: Boolean = false,
+    val name: String = "Tamu",
+    val email: String = "Mode Tamu Aktif",
+    val avatarUrl: String? = null,
+)
+
+data class DownloadTaskState(
+    val videoId: String,
+    val title: String,
+    val artist: String,
+    val progress: Float, // 0f..1f or -1f indeterminate
+    val isFailed: Boolean = false,
+    val errorMessage: String? = null,
+)
+
+data class PlaylistUi(
+    val id: Long,
+    val name: String,
+    val createdAt: Long,
+    val trackCount: Int,
+    val coverUrl: String?,
+)
+
+@Serializable
+data class BackupPlaylist(
+    val name: String,
+    val createdAt: Long,
+    val tracks: List<Track>,
+)
+
+@Serializable
+data class OrbiTuneBackup(
+    val version: Int = 1,
+    val exportedAt: Long = System.currentTimeMillis(),
+    val favorites: List<Track> = emptyList(),
+    val history: List<Track> = emptyList(),
+    val playlists: List<BackupPlaylist> = emptyList(),
+    val searchHistory: List<String> = emptyList(),
+)
+
+sealed class BrowseTarget {
+    data class Album(val item: AlbumItem) : BrowseTarget()
+    data class Artist(val item: ArtistItem) : BrowseTarget()
+    data class Playlist(val item: PlaylistItem) : BrowseTarget()
+}

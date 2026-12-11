@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Rules for cloud backup and device-to-device transfer (Android 12+).
+  See https://developer.android.com/guide/topics/data/autobackup
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- Everything in the app's data directories is backed up by default. -->
+    </cloud-backup>
+    <device-transfer>
+        <!-- Everything is transferred to a new device by default. -->
+    </device-transfer>
+</data-extraction-rules>
