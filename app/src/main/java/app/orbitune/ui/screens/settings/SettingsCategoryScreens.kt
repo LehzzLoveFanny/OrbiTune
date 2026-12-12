@@ -4,6 +4,7 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -78,15 +79,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.orbitune.core.AppIconManager
 import app.orbitune.core.LyricsTranslator
 import app.orbitune.data.backup.BackupManager
+import app.orbitune.data.model.AppIconVariant
 import app.orbitune.data.model.AppThemeMode
 import app.orbitune.data.model.AudioPlaybackConfig
 import app.orbitune.data.model.AudioQuality
@@ -154,6 +160,7 @@ internal fun SettingsSubpageHeader(
 fun ViewSettingsScreen(
     prefs: OrbiTunePreferences,
     themeMode: AppThemeMode,
+    appIconVariant: AppIconVariant,
     nowPlayingConfig: NowPlayingConfig,
     bottomContentPadding: Dp,
     onOpenLyricsSettings: () -> Unit = {},
@@ -162,6 +169,7 @@ fun ViewSettingsScreen(
 ) {
     val colors = LocalOrbiTuneColors.current
     val s = LocalAppStrings.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var showThemePopup by remember { mutableStateOf(false) }
     var showAccentPopup by remember { mutableStateOf(false) }
@@ -240,6 +248,23 @@ fun ViewSettingsScreen(
                     )
                 }
             }
+        }
+
+        item {
+            AppIconSelectorCard(
+                selectedVariant = appIconVariant,
+                onSelectVariant = { variant ->
+                    scope.launch {
+                        prefs.setAppIconVariant(variant)
+                        AppIconManager.applyIcon(context, variant)
+                        Toast.makeText(
+                            context,
+                            formatLocalized(s.appIconUpdatedToastFmt, s.appIconLabel(variant)),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                    }
+                },
+            )
         }
 
         item {
@@ -352,6 +377,163 @@ fun ViewSettingsScreen(
                             showAccentPopup = false
                         },
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppIconSelectorCard(
+    selectedVariant: AppIconVariant,
+    onSelectVariant: (AppIconVariant) -> Unit,
+) {
+    val colors = LocalOrbiTuneColors.current
+    val s = LocalAppStrings.current
+    val rows = remember { AppIconVariant.entries.chunked(3) }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, colors.divider, RoundedCornerShape(22.dp))
+            .testTag("view_app_icon_card"),
+        shape = RoundedCornerShape(22.dp),
+        color = colors.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(13.dp))
+                        .background(Color(selectedVariant.backgroundColorArgb))
+                        .border(1.dp, colors.divider, RoundedCornerShape(13.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        painter = painterResource(id = AppIconManager.drawableRes(selectedVariant)),
+                        contentDescription = s.appIconLabel(selectedVariant),
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = s.appIconSectionTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary,
+                    )
+                    Text(
+                        text = "${s.appIconLabel(selectedVariant)} • ${s.appIconDescription(selectedVariant)}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            Text(
+                text = s.appIconSectionSubtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                rows.forEach { rowVariants ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        rowVariants.forEach { variant ->
+                            val isSelected = variant == selectedVariant
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .border(
+                                        width = if (isSelected) 2.dp else 1.dp,
+                                        color = if (isSelected) colors.accent else colors.divider,
+                                        shape = RoundedCornerShape(16.dp),
+                                    )
+                                    .clickable { onSelectVariant(variant) }
+                                    .testTag("app_icon_option_${variant.id}"),
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (isSelected) colors.accentSoft else colors.surfaceElevated,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp, vertical = 10.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Box(modifier = Modifier.size(58.dp)) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .clip(RoundedCornerShape(16.dp))
+                                                .background(Color(variant.backgroundColorArgb))
+                                                .border(
+                                                    width = 1.dp,
+                                                    color = if (variant.isLightBackground) {
+                                                        Color.Black.copy(alpha = 0.12f)
+                                                    } else {
+                                                        Color.White.copy(alpha = 0.14f)
+                                                    },
+                                                    shape = RoundedCornerShape(16.dp),
+                                                ),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Image(
+                                                painter = painterResource(id = AppIconManager.drawableRes(variant)),
+                                                contentDescription = s.appIconLabel(variant),
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        }
+                                        if (isSelected) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .align(Alignment.TopEnd)
+                                                    .padding(3.dp)
+                                                    .size(18.dp)
+                                                    .clip(CircleShape)
+                                                    .background(colors.accent),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Filled.CheckCircle,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                                    modifier = Modifier.size(14.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Text(
+                                        text = s.appIconLabel(variant),
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) colors.accent else colors.textPrimary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

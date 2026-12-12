@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import app.orbitune.data.model.AppIconVariant
 import app.orbitune.data.model.AppThemeMode
 import app.orbitune.data.model.AudioQuality
 import app.orbitune.i18n.AppLanguage
@@ -57,6 +58,7 @@ import app.orbitune.ui.theme.LocalOrbiTuneColors
 @Composable
 fun SettingsScreen(
     themeMode: AppThemeMode,
+    appIconVariant: AppIconVariant,
     audioQuality: AudioQuality,
     dynamicIslandConfig: IslandConfig,
     appLanguage: AppLanguage,
@@ -134,7 +136,7 @@ fun SettingsScreen(
                     icon = Icons.Filled.Palette,
                     iconTint = Color(0xFF5A9DF8),
                     title = s.settingsCategoryView,
-                    subtitle = s.themeLabel(themeMode),
+                    subtitle = "${s.themeLabel(themeMode)} • ${s.appIconLabel(appIconVariant)}",
                     testTag = "settings_category_view",
                     onClick = onOpenView,
                 )

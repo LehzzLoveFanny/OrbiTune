@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import app.orbitune.data.model.AmbientSoundscapeState
+import app.orbitune.data.model.AppIconVariant
 import app.orbitune.data.model.AppThemeMode
 import app.orbitune.data.model.AppearancePreset
 import app.orbitune.data.model.AudioPlaybackConfig
@@ -45,6 +46,7 @@ class OrbiTunePreferences(private val context: Context) {
     private object Keys {
         val ONBOARDING_DONE = booleanPreferencesKey("onboarding_done")
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val APP_ICON_VARIANT = stringPreferencesKey("app_icon_variant")
         val AUDIO_QUALITY = stringPreferencesKey("audio_quality")
         val AUDIO_WIFI_QUALITY = stringPreferencesKey("audio_wifi_quality")
         val AUDIO_CELL_QUALITY = stringPreferencesKey("audio_cell_quality")
@@ -124,6 +126,11 @@ class OrbiTunePreferences(private val context: Context) {
             runCatching {
                 AppThemeMode.valueOf(prefs[Keys.THEME_MODE] ?: AppThemeMode.DARK_ORIGINAL.name)
             }.getOrDefault(AppThemeMode.DARK_ORIGINAL)
+        }
+
+    val appIconVariant: Flow<AppIconVariant> =
+        context.dataStore.data.map { prefs ->
+            AppIconVariant.fromId(prefs[Keys.APP_ICON_VARIANT])
         }
 
     val audioQuality: Flow<AudioQuality> =
@@ -315,6 +322,10 @@ class OrbiTunePreferences(private val context: Context) {
 
     suspend fun setThemeMode(mode: AppThemeMode) {
         context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setAppIconVariant(variant: AppIconVariant) {
+        context.dataStore.edit { it[Keys.APP_ICON_VARIANT] = variant.id }
     }
 
     suspend fun setAudioQuality(quality: AudioQuality) {

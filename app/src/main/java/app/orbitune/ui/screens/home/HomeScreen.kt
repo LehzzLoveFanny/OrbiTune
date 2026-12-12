@@ -59,7 +59,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.orbitune.R
+import app.orbitune.core.AppIconManager
 import app.orbitune.core.YouTubeClientManager
+import app.orbitune.data.model.AppIconVariant
 import app.orbitune.data.model.HomeFeed
 import app.orbitune.data.model.Track
 import app.orbitune.data.model.toTrackOrNull
@@ -99,6 +101,7 @@ fun HomeScreen(
     pausedPositionMs: Long = 0L,
     onResumeSession: (() -> Unit)? = null,
     onLongClickTrack: (Track) -> Unit = {},
+    appIconVariant: AppIconVariant = AppIconVariant.DEFAULT,
 ) {
     val colors = LocalOrbiTuneColors.current
     val s = LocalAppStrings.current
@@ -174,13 +177,23 @@ fun HomeScreen(
                         modifier = Modifier
                             .size(38.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(Color.Black),
+                            .background(Color(appIconVariant.backgroundColorArgb))
+                            .border(
+                                width = 1.dp,
+                                color = if (appIconVariant.isLightBackground) {
+                                    Color.Black.copy(alpha = 0.12f)
+                                } else {
+                                    Color.White.copy(alpha = 0.12f)
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                            ),
                         contentAlignment = Alignment.Center,
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.orbitune_icon),
+                            painter = painterResource(id = AppIconManager.drawableRes(appIconVariant)),
                             contentDescription = "OrbiTune",
-                            modifier = Modifier.size(30.dp),
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize(),
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))

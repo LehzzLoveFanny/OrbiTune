@@ -1,6 +1,7 @@
 package app.orbitune.i18n
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import app.orbitune.data.model.AppIconVariant
 import app.orbitune.data.model.AppThemeMode
 import app.orbitune.data.model.AppearancePreset
 import app.orbitune.data.model.AudioQuality
@@ -561,24 +562,6 @@ class AppStringsBuilder {
     var cacheCleanerSizeFmt: String = ""
     var cacheCleanerCleanAction: String = ""
     var cacheCleanerCleanedToast: String = ""
-    var videoStudioTitle: String = ""
-    var videoStudioRangeFmt: String = ""
-    var videoStudioParticlesTitle: String = ""
-    var videoStudioDensityLabel: String = ""
-    var videoStudioChromeFrame: String = ""
-    var videoStudioCrown: String = ""
-    var videoStudioSpectrum: String = ""
-    var videoStudioHandleLabel: String = ""
-    var videoStudioExportingFmt: String = ""
-    var videoStudioExportSuccessToast: String = ""
-    var videoStudioExportFailedToast: String = ""
-    var videoStudioExportAction: String = ""
-    var videoParticleNone: String = ""
-    var videoParticleBokeh: String = ""
-    var videoParticleStardust: String = ""
-    var videoParticleFireflies: String = ""
-    var videoParticleEmbers: String = ""
-    var videoParticleSnow: String = ""
     var customWallpaperTitle: String = ""
     var customWallpaperDesc: String = ""
     var customWallpaperPickAction: String = ""
@@ -589,6 +572,33 @@ class AppStringsBuilder {
     var chordTransposeFmt: String = ""
     var multiSelectLyricsCountFmt: String = ""
     var copyActionShort: String = ""
+    var appIconSectionTitle: String = ""
+    var appIconSectionSubtitle: String = ""
+    var appIconUpdatedToastFmt: String = ""
+    var appIconDefault: String = ""
+    var appIconDefaultDesc: String = ""
+    var appIconLight: String = ""
+    var appIconLightDesc: String = ""
+    var appIconEspresso: String = ""
+    var appIconEspressoDesc: String = ""
+    var appIconCobalt: String = ""
+    var appIconCobaltDesc: String = ""
+    var appIconMatcha: String = ""
+    var appIconMatchaDesc: String = ""
+    var appIconArcticIce: String = ""
+    var appIconArcticIceDesc: String = ""
+    var appIconLiquidChrome: String = ""
+    var appIconLiquidChromeDesc: String = ""
+    var appIconCrimson: String = ""
+    var appIconCrimsonDesc: String = ""
+    var appIconSunset: String = ""
+    var appIconSunsetDesc: String = ""
+    var appIconMatrix: String = ""
+    var appIconMatrixDesc: String = ""
+    var appIconObsidianGold: String = ""
+    var appIconObsidianGoldDesc: String = ""
+    var appIconCyberNeon: String = ""
+    var appIconCyberNeonDesc: String = ""
 
     fun build(): AppStrings = AppStrings(this)
 }
@@ -1141,24 +1151,6 @@ class AppStrings internal constructor(b: AppStringsBuilder) {
     val cacheCleanerSizeFmt: String = b.cacheCleanerSizeFmt
     val cacheCleanerCleanAction: String = b.cacheCleanerCleanAction
     val cacheCleanerCleanedToast: String = b.cacheCleanerCleanedToast
-    val videoStudioTitle: String = b.videoStudioTitle
-    val videoStudioRangeFmt: String = b.videoStudioRangeFmt
-    val videoStudioParticlesTitle: String = b.videoStudioParticlesTitle
-    val videoStudioDensityLabel: String = b.videoStudioDensityLabel
-    val videoStudioChromeFrame: String = b.videoStudioChromeFrame
-    val videoStudioCrown: String = b.videoStudioCrown
-    val videoStudioSpectrum: String = b.videoStudioSpectrum
-    val videoStudioHandleLabel: String = b.videoStudioHandleLabel
-    val videoStudioExportingFmt: String = b.videoStudioExportingFmt
-    val videoStudioExportSuccessToast: String = b.videoStudioExportSuccessToast
-    val videoStudioExportFailedToast: String = b.videoStudioExportFailedToast
-    val videoStudioExportAction: String = b.videoStudioExportAction
-    val videoParticleNone: String = b.videoParticleNone
-    val videoParticleBokeh: String = b.videoParticleBokeh
-    val videoParticleStardust: String = b.videoParticleStardust
-    val videoParticleFireflies: String = b.videoParticleFireflies
-    val videoParticleEmbers: String = b.videoParticleEmbers
-    val videoParticleSnow: String = b.videoParticleSnow
     val customWallpaperTitle: String = b.customWallpaperTitle
     val customWallpaperDesc: String = b.customWallpaperDesc
     val customWallpaperPickAction: String = b.customWallpaperPickAction
@@ -1169,6 +1161,33 @@ class AppStrings internal constructor(b: AppStringsBuilder) {
     val chordTransposeFmt: String = b.chordTransposeFmt
     val multiSelectLyricsCountFmt: String = b.multiSelectLyricsCountFmt
     val copyActionShort: String = b.copyActionShort
+    val appIconSectionTitle: String = b.appIconSectionTitle
+    val appIconSectionSubtitle: String = b.appIconSectionSubtitle
+    val appIconUpdatedToastFmt: String = b.appIconUpdatedToastFmt
+    val appIconDefault: String = b.appIconDefault
+    val appIconDefaultDesc: String = b.appIconDefaultDesc
+    val appIconLight: String = b.appIconLight
+    val appIconLightDesc: String = b.appIconLightDesc
+    val appIconEspresso: String = b.appIconEspresso
+    val appIconEspressoDesc: String = b.appIconEspressoDesc
+    val appIconCobalt: String = b.appIconCobalt
+    val appIconCobaltDesc: String = b.appIconCobaltDesc
+    val appIconMatcha: String = b.appIconMatcha
+    val appIconMatchaDesc: String = b.appIconMatchaDesc
+    val appIconArcticIce: String = b.appIconArcticIce
+    val appIconArcticIceDesc: String = b.appIconArcticIceDesc
+    val appIconLiquidChrome: String = b.appIconLiquidChrome
+    val appIconLiquidChromeDesc: String = b.appIconLiquidChromeDesc
+    val appIconCrimson: String = b.appIconCrimson
+    val appIconCrimsonDesc: String = b.appIconCrimsonDesc
+    val appIconSunset: String = b.appIconSunset
+    val appIconSunsetDesc: String = b.appIconSunsetDesc
+    val appIconMatrix: String = b.appIconMatrix
+    val appIconMatrixDesc: String = b.appIconMatrixDesc
+    val appIconObsidianGold: String = b.appIconObsidianGold
+    val appIconObsidianGoldDesc: String = b.appIconObsidianGoldDesc
+    val appIconCyberNeon: String = b.appIconCyberNeon
+    val appIconCyberNeonDesc: String = b.appIconCyberNeonDesc
 
     fun derive(block: AppStringsBuilder.() -> Unit): AppStrings =
         AppStringsBuilder().also { dst ->
@@ -1695,24 +1714,6 @@ class AppStrings internal constructor(b: AppStringsBuilder) {
             dst.cacheCleanerSizeFmt = cacheCleanerSizeFmt
             dst.cacheCleanerCleanAction = cacheCleanerCleanAction
             dst.cacheCleanerCleanedToast = cacheCleanerCleanedToast
-            dst.videoStudioTitle = videoStudioTitle
-            dst.videoStudioRangeFmt = videoStudioRangeFmt
-            dst.videoStudioParticlesTitle = videoStudioParticlesTitle
-            dst.videoStudioDensityLabel = videoStudioDensityLabel
-            dst.videoStudioChromeFrame = videoStudioChromeFrame
-            dst.videoStudioCrown = videoStudioCrown
-            dst.videoStudioSpectrum = videoStudioSpectrum
-            dst.videoStudioHandleLabel = videoStudioHandleLabel
-            dst.videoStudioExportingFmt = videoStudioExportingFmt
-            dst.videoStudioExportSuccessToast = videoStudioExportSuccessToast
-            dst.videoStudioExportFailedToast = videoStudioExportFailedToast
-            dst.videoStudioExportAction = videoStudioExportAction
-            dst.videoParticleNone = videoParticleNone
-            dst.videoParticleBokeh = videoParticleBokeh
-            dst.videoParticleStardust = videoParticleStardust
-            dst.videoParticleFireflies = videoParticleFireflies
-            dst.videoParticleEmbers = videoParticleEmbers
-            dst.videoParticleSnow = videoParticleSnow
             dst.customWallpaperTitle = customWallpaperTitle
             dst.customWallpaperDesc = customWallpaperDesc
             dst.customWallpaperPickAction = customWallpaperPickAction
@@ -1723,6 +1724,33 @@ class AppStrings internal constructor(b: AppStringsBuilder) {
             dst.chordTransposeFmt = chordTransposeFmt
             dst.multiSelectLyricsCountFmt = multiSelectLyricsCountFmt
             dst.copyActionShort = copyActionShort
+            dst.appIconSectionTitle = appIconSectionTitle
+            dst.appIconSectionSubtitle = appIconSectionSubtitle
+            dst.appIconUpdatedToastFmt = appIconUpdatedToastFmt
+            dst.appIconDefault = appIconDefault
+            dst.appIconDefaultDesc = appIconDefaultDesc
+            dst.appIconLight = appIconLight
+            dst.appIconLightDesc = appIconLightDesc
+            dst.appIconEspresso = appIconEspresso
+            dst.appIconEspressoDesc = appIconEspressoDesc
+            dst.appIconCobalt = appIconCobalt
+            dst.appIconCobaltDesc = appIconCobaltDesc
+            dst.appIconMatcha = appIconMatcha
+            dst.appIconMatchaDesc = appIconMatchaDesc
+            dst.appIconArcticIce = appIconArcticIce
+            dst.appIconArcticIceDesc = appIconArcticIceDesc
+            dst.appIconLiquidChrome = appIconLiquidChrome
+            dst.appIconLiquidChromeDesc = appIconLiquidChromeDesc
+            dst.appIconCrimson = appIconCrimson
+            dst.appIconCrimsonDesc = appIconCrimsonDesc
+            dst.appIconSunset = appIconSunset
+            dst.appIconSunsetDesc = appIconSunsetDesc
+            dst.appIconMatrix = appIconMatrix
+            dst.appIconMatrixDesc = appIconMatrixDesc
+            dst.appIconObsidianGold = appIconObsidianGold
+            dst.appIconObsidianGoldDesc = appIconObsidianGoldDesc
+            dst.appIconCyberNeon = appIconCyberNeon
+            dst.appIconCyberNeonDesc = appIconCyberNeonDesc
         }.apply(block).build()
 
     fun themeLabel(mode: AppThemeMode): String = when (mode) {
@@ -1817,6 +1845,36 @@ class AppStrings internal constructor(b: AppStringsBuilder) {
         ThemeAccentMode.LIQUID_SILVER -> themeAccentLiquidSilver
         ThemeAccentMode.MIDNIGHT_ORBIT -> themeAccentMidnightOrbit
         ThemeAccentMode.NEON_AURORA -> themeAccentNeonAurora
+    }
+
+    fun appIconLabel(variant: AppIconVariant): String = when (variant) {
+        AppIconVariant.DEFAULT -> appIconDefault
+        AppIconVariant.LIGHT_MODE -> appIconLight
+        AppIconVariant.ESPRESSO -> appIconEspresso
+        AppIconVariant.COBALT -> appIconCobalt
+        AppIconVariant.MATCHA -> appIconMatcha
+        AppIconVariant.ARCTIC_ICE -> appIconArcticIce
+        AppIconVariant.LIQUID_CHROME -> appIconLiquidChrome
+        AppIconVariant.CRIMSON -> appIconCrimson
+        AppIconVariant.SUNSET -> appIconSunset
+        AppIconVariant.MATRIX -> appIconMatrix
+        AppIconVariant.OBSIDIAN_GOLD -> appIconObsidianGold
+        AppIconVariant.CYBER_NEON -> appIconCyberNeon
+    }
+
+    fun appIconDescription(variant: AppIconVariant): String = when (variant) {
+        AppIconVariant.DEFAULT -> appIconDefaultDesc
+        AppIconVariant.LIGHT_MODE -> appIconLightDesc
+        AppIconVariant.ESPRESSO -> appIconEspressoDesc
+        AppIconVariant.COBALT -> appIconCobaltDesc
+        AppIconVariant.MATCHA -> appIconMatchaDesc
+        AppIconVariant.ARCTIC_ICE -> appIconArcticIceDesc
+        AppIconVariant.LIQUID_CHROME -> appIconLiquidChromeDesc
+        AppIconVariant.CRIMSON -> appIconCrimsonDesc
+        AppIconVariant.SUNSET -> appIconSunsetDesc
+        AppIconVariant.MATRIX -> appIconMatrixDesc
+        AppIconVariant.OBSIDIAN_GOLD -> appIconObsidianGoldDesc
+        AppIconVariant.CYBER_NEON -> appIconCyberNeonDesc
     }
 }
 

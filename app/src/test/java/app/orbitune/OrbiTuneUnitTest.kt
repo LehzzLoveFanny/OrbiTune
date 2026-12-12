@@ -4,6 +4,7 @@ import app.orbitune.core.LyricsTranslator
 import app.orbitune.data.db.LibraryRepository
 import app.orbitune.data.db.ListeningStatEntity
 import app.orbitune.data.model.AmbientSoundscapeState
+import app.orbitune.data.model.AppIconVariant
 import app.orbitune.data.model.AudioPlaybackConfig
 import app.orbitune.data.model.AudioQuality
 import app.orbitune.data.model.AudioRouteType
@@ -43,8 +44,6 @@ import app.orbitune.ui.components.BpmMetronomeHelper
 import app.orbitune.ui.components.OrbiTuneLetterKind
 import app.orbitune.ui.components.OrbiTuneLyricsClock
 import app.orbitune.ui.components.OrbiTuneScrollGlide
-import app.orbitune.ui.components.VideoParticleEngine
-import app.orbitune.ui.components.VideoParticleStyle
 import app.orbitune.ui.components.buildOrbiTuneLetterPlan
 import app.orbitune.ui.components.computeLineFilledChars
 import app.orbitune.ui.components.formatDuration
@@ -314,14 +313,10 @@ class OrbiTuneUnitTest {
             assertTrue(s.musicQuizTitle.isNotBlank())
             assertTrue(s.recapPassportAction.isNotBlank())
             assertTrue(s.cacheCleanerTitle.isNotBlank())
-            assertTrue(s.videoStudioTitle.isNotBlank())
-            assertTrue(s.videoParticleNone.isNotBlank())
             assertTrue(s.customWallpaperTitle.isNotBlank())
             assertTrue(s.hapticBassPulseTitle.isNotBlank())
             assertTrue(s.chordModeTitle.isNotBlank())
             assertTrue(s.copyActionShort.isNotBlank())
-            assertTrue(formatLocalized(s.videoStudioRangeFmt, "0:10", "0:40", 30L).contains("30"))
-            assertTrue(formatLocalized(s.videoStudioExportingFmt, 50).contains("50"))
             assertTrue(formatLocalized(s.chordTransposeFmt, 2).contains("+2"))
             assertTrue(formatLocalized(s.multiSelectLyricsCountFmt, 3).contains("3"))
             assertTrue(formatLocalized(s.upNextPillFmt, "Blue").contains("Blue"))
@@ -336,6 +331,13 @@ class OrbiTuneUnitTest {
             SeekBarStyle.entries.forEach { assertTrue(s.seekBarStyleLabel(it).isNotBlank()) }
             PlayerFontPreset.entries.forEach { assertTrue(s.fontPresetLabel(it).isNotBlank()) }
             LandscapeLyricsSide.entries.forEach { assertTrue(s.landscapeSideLabel(it).isNotBlank()) }
+            assertTrue(s.appIconSectionTitle.isNotBlank())
+            assertTrue(s.appIconSectionSubtitle.isNotBlank())
+            assertTrue(formatLocalized(s.appIconUpdatedToastFmt, "Cobalt").contains("Cobalt"))
+            AppIconVariant.entries.forEach { variant ->
+                assertTrue(s.appIconLabel(variant).isNotBlank())
+                assertTrue(s.appIconDescription(variant).isNotBlank())
+            }
             assertTrue(formatLocalized(s.librarySummaryFmt, 3, 2, 1).contains("3"))
             assertTrue(formatLocalized(s.backupExportedFmt, 5).contains("5"))
             assertTrue(formatLocalized(s.diScaleFmt, 110).contains("110"))
@@ -602,10 +604,20 @@ class OrbiTuneUnitTest {
         val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
         val wakeCfg = WakeAlarmConfig(enabled = true, hour = 6, minute = 45, fadeInSec = 30)
         assertEquals(wakeCfg, json.decodeFromString<WakeAlarmConfig>(json.encodeToString(wakeCfg)))
+    }
 
-        assertTrue(VideoParticleEngine.generateParticles(VideoParticleStyle.NONE, 0.8f).isEmpty())
-        assertTrue(VideoParticleEngine.generateParticles(VideoParticleStyle.STARDUST, 0.8f).isNotEmpty())
-        assertTrue(VideoParticleEngine.generateParticles(VideoParticleStyle.EMBERS, 0.8f).isNotEmpty())
+    @Test
+    fun appIconVariants_all12HaveUniqueIdsAliasesAndResolveSafely() {
+        assertEquals(12, AppIconVariant.entries.size)
+        assertEquals(12, AppIconVariant.entries.map { it.id }.distinct().size)
+        assertEquals(12, AppIconVariant.entries.map { it.aliasClassName }.distinct().size)
+        AppIconVariant.entries.forEach { variant ->
+            assertEquals(variant, AppIconVariant.fromId(variant.id))
+            assertEquals(variant, AppIconVariant.fromId(variant.name))
+            assertTrue(variant.aliasClassName.startsWith("app.orbitune.MainActivity"))
+        }
+        assertEquals(AppIconVariant.DEFAULT, AppIconVariant.fromId(null))
+        assertEquals(AppIconVariant.DEFAULT, AppIconVariant.fromId("unknown_icon"))
     }
 }
 

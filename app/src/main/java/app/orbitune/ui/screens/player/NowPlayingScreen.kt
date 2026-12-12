@@ -72,7 +72,6 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -181,7 +180,6 @@ fun NowPlayingScreen(
     onDeleteMoment: (Long) -> Unit = {},
     nextTrack: Track? = null,
     onOpenShareSongCard: () -> Unit = onOpenShareLyricCard,
-    onOpenLyricVideoStudio: () -> Unit = {},
 ) {
     val track = playerState.currentTrack
     if (track == null) {
@@ -526,7 +524,6 @@ fun NowPlayingScreen(
                     onOpenDrivingMode = onOpenDrivingMode,
                     onToggleAbLoop = onToggleAbLoop,
                     onOpenLockScreenMode = onOpenLockScreenMode,
-                    onOpenLyricVideoStudio = onOpenLyricVideoStudio,
                 )
                 LandscapeNowPlayingBody(
                     track = track,
@@ -694,7 +691,6 @@ fun NowPlayingScreen(
                                     onShareLink = { shareTrack(context, track, s) },
                                     onOpenShareLyricCard = onOpenShareLyricCard,
                                     onOpenShareSongCard = onOpenShareSongCard,
-                                    onOpenLyricVideoStudio = onOpenLyricVideoStudio,
                                     onViewArtist = onViewArtist,
                                     onViewAlbum = onViewAlbum,
                                     onOpenCustomizer = onOpenCustomizer,
@@ -846,14 +842,6 @@ fun NowPlayingScreen(
                                         onOpenShareLyricCard()
                                     },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text(s.videoStudioTitle) },
-                                    leadingIcon = { Icon(Icons.Filled.Videocam, contentDescription = null) },
-                                    onClick = {
-                                        shareMenuExpanded = false
-                                        onOpenLyricVideoStudio()
-                                    },
-                                )
                             }
                             DropdownMenuItem(
                                 text = { Text(s.shareSongLink) },
@@ -900,7 +888,6 @@ fun NowPlayingScreen(
                     onOpenDrivingMode = onOpenDrivingMode,
                     onToggleAbLoop = onToggleAbLoop,
                     onOpenLockScreenMode = onOpenLockScreenMode,
-                    onOpenLyricVideoStudio = onOpenLyricVideoStudio,
                 )
 
                 Column(
@@ -1156,14 +1143,6 @@ fun NowPlayingScreen(
                                         onOpenShareLyricCard()
                                     },
                                 )
-                                DropdownMenuItem(
-                                    text = { Text(s.videoStudioTitle) },
-                                    leadingIcon = { Icon(Icons.Filled.Videocam, contentDescription = null) },
-                                    onClick = {
-                                        shareMenuExpanded = false
-                                        onOpenLyricVideoStudio()
-                                    },
-                                )
                             }
                             DropdownMenuItem(
                                 text = { Text(s.shareSongLink) },
@@ -1338,7 +1317,6 @@ private fun NowPlayingOptionsMenu(
     onOpenDrivingMode: () -> Unit,
     onToggleAbLoop: () -> Unit,
     onOpenLockScreenMode: () -> Unit,
-    onOpenLyricVideoStudio: () -> Unit = {},
 ) {
     val s = LocalAppStrings.current
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
@@ -1378,11 +1356,6 @@ private fun NowPlayingOptionsMenu(
             text = { Text(s.shareLyricCard) },
             leadingIcon = { Icon(Icons.Filled.Lyrics, contentDescription = null) },
             onClick = { onDismiss(); onOpenShareLyricCard() },
-        )
-        DropdownMenuItem(
-            text = { Text(s.videoStudioTitle) },
-            leadingIcon = { Icon(Icons.Filled.Videocam, contentDescription = null) },
-            onClick = { onDismiss(); onOpenLyricVideoStudio() },
         )
         DropdownMenuItem(
             text = { Text(s.audioEffectsTitle) },

@@ -87,6 +87,33 @@ enum class AppThemeMode(val label: String, val subtitle: String) {
     AMOLED("Hitam AMOLED", "Hitam pekat hemat layar OLED"),
 }
 
+enum class AppIconVariant(
+    val id: String,
+    val aliasClassName: String,
+    val backgroundColorArgb: Long,
+    val isLightBackground: Boolean,
+) {
+    DEFAULT("default", "app.orbitune.MainActivityDefault", 0xFF000000L, false),
+    LIGHT_MODE("light_mode", "app.orbitune.MainActivityLight", 0xFFFFFFFFL, true),
+    ESPRESSO("espresso", "app.orbitune.MainActivityEspresso", 0xFFF7F6F1L, true),
+    COBALT("cobalt", "app.orbitune.MainActivityCobalt", 0xFF2965FCL, false),
+    MATCHA("matcha", "app.orbitune.MainActivityMatcha", 0xFFB6FACCL, true),
+    ARCTIC_ICE("arctic_ice", "app.orbitune.MainActivityArcticIce", 0xFF01040FL, false),
+    LIQUID_CHROME("liquid_chrome", "app.orbitune.MainActivityLiquidChrome", 0xFF080A0DL, false),
+    CRIMSON("crimson", "app.orbitune.MainActivityCrimson", 0xFF000000L, false),
+    SUNSET("sunset", "app.orbitune.MainActivitySunset", 0xFF0A010BL, false),
+    MATRIX("matrix", "app.orbitune.MainActivityMatrix", 0xFF000000L, false),
+    OBSIDIAN_GOLD("obsidian_gold", "app.orbitune.MainActivityObsidianGold", 0xFF000000L, false),
+    CYBER_NEON("cyber_neon", "app.orbitune.MainActivityCyberNeon", 0xFF010000L, false),
+    ;
+
+    companion object {
+        fun fromId(raw: String?): AppIconVariant =
+            entries.firstOrNull { it.id.equals(raw, ignoreCase = true) || it.name.equals(raw, ignoreCase = true) }
+                ?: DEFAULT
+    }
+}
+
 enum class AudioQuality(val label: String, val description: String) {
     LOW("Rendah (~64 kbps)", "Hemat kuota, loading cepat"),
     MEDIUM("Sedang (~128 kbps)", "Seimbang untuk streaming harian"),

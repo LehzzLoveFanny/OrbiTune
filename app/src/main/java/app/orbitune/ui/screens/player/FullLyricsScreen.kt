@@ -49,7 +49,6 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
@@ -142,7 +141,6 @@ fun FullLyricsScreen(
     onOpenDrivingMode: () -> Unit = {},
     onOpenLockScreenMode: () -> Unit = {},
     onToggleVocalReducer: () -> Unit = {},
-    onOpenLyricVideoStudio: () -> Unit = {},
     onOpenShareLyricCardWithLines: (List<Int>) -> Unit = { onOpenShareLyricCard() },
 ) {
     val context = LocalContext.current
@@ -616,15 +614,6 @@ fun FullLyricsScreen(
                                 Text(s.share)
                             }
                             IconButton(
-                                onClick = {
-                                    selectedLineIndices = emptySet()
-                                    onOpenLyricVideoStudio()
-                                },
-                                modifier = Modifier.size(36.dp).testTag("multi_select_video_btn"),
-                            ) {
-                                Icon(Icons.Filled.Videocam, contentDescription = s.videoStudioTitle, tint = inkColor, modifier = Modifier.size(18.dp))
-                            }
-                            IconButton(
                                 onClick = { selectedLineIndices = emptySet() },
                                 modifier = Modifier.size(34.dp).testTag("multi_select_clear_btn"),
                             ) {
@@ -778,14 +767,6 @@ fun FullLyricsScreen(
                                         onClick = {
                                             moreExpanded = false
                                             onOpenShareLyricCard()
-                                        },
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(s.videoStudioTitle) },
-                                        leadingIcon = { Icon(Icons.Filled.Videocam, contentDescription = null) },
-                                        onClick = {
-                                            moreExpanded = false
-                                            onOpenLyricVideoStudio()
                                         },
                                     )
                                 }
@@ -959,14 +940,6 @@ fun FullLyricsScreen(
                                     onClick = {
                                         shareMenuExpanded = false
                                         onOpenShareLyricCard()
-                                    },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text(s.videoStudioTitle) },
-                                    leadingIcon = { Icon(Icons.Filled.Videocam, contentDescription = null) },
-                                    onClick = {
-                                        shareMenuExpanded = false
-                                        onOpenLyricVideoStudio()
                                     },
                                 )
                             }
