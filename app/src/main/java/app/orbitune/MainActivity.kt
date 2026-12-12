@@ -52,19 +52,24 @@ import app.orbitune.data.model.NowPlayingConfig
 import app.orbitune.data.model.RecapUiState
 import app.orbitune.data.model.Track
 import app.orbitune.data.model.UserAccountState
+import app.orbitune.data.model.WakeAlarmConfig
 import app.orbitune.overlay.IslandConfig
 import app.orbitune.i18n.AppLanguage
 import app.orbitune.i18n.LocalAppStrings
 import app.orbitune.i18n.formatLocalized
+import app.orbitune.playback.WakeAlarmReceiver
 import app.orbitune.ui.components.AddToPlaylistDialog
 import app.orbitune.ui.components.AmbientMixerBottomSheet
 import app.orbitune.ui.components.AudioEffectsBottomSheet
+import app.orbitune.ui.components.BpmMetronomeDialog
 import app.orbitune.ui.components.DrivingModeOverlay
 import app.orbitune.ui.components.EditTrackTagDialog
 import app.orbitune.ui.components.EqualizerBottomSheet
 import app.orbitune.ui.components.FloatingHotbar
+import app.orbitune.ui.components.LyricVideoStudioDialog
 import app.orbitune.ui.components.MainTab
 import app.orbitune.ui.components.MiniPlayerBar
+import app.orbitune.ui.components.MusicQuizDialog
 import app.orbitune.ui.components.NowPlayingCustomizerBottomSheet
 import app.orbitune.ui.components.PlaylistNameDialog
 import app.orbitune.ui.components.QueueBottomSheet
@@ -72,7 +77,9 @@ import app.orbitune.ui.components.ShareLyricCardDialog
 import app.orbitune.ui.components.ShareStudioMode
 import app.orbitune.ui.components.SleepTimerBottomSheet
 import app.orbitune.ui.components.TrackQuickActionSheet
+import app.orbitune.ui.components.WakeAlarmDialog
 import app.orbitune.ui.components.shareTrack
+import java.util.Locale
 import app.orbitune.ui.screens.account.AccountScreen
 import app.orbitune.ui.screens.account.RecapScreen
 import app.orbitune.ui.screens.auth.YouTubeLoginScreen
@@ -131,6 +138,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        handleWakeAlarmIntent(intent)
         setContent {
             val app = application as OrbiTuneApp
             val themeMode by app.prefs.themeMode.collectAsStateWithLifecycle(initialValue = AppThemeMode.DARK_ORIGINAL)
@@ -166,6 +174,23 @@ class MainActivity : ComponentActivity() {
                         appLanguage = appLanguage,
                     )
                 }
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleWakeAlarmIntent(intent)
+    }
+
+    private fun handleWakeAlarmIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(WakeAlarmReceiver.EXTRA_WAKE_ALARM_TRIGGERED, false) == true) {
+            intent.removeExtra(WakeAlarmReceiver.EXTRA_WAKE_ALARM_TRIGGERED)
+            val fadeSec = intent.getIntExtra(WakeAlarmReceiver.EXTRA_WAKE_FADE_SEC, 30)
+            val app = application as? OrbiTuneApp
+            if (app != null && app.isInitialized) {
+                app.playbackManager.startGentleWakePlayback(fadeSec)
             }
         }
     }
@@ -256,6 +281,7 @@ private fun OrbiTuneRoot(
     val currentAudioRoute by app.audioEffects.currentAudioRoute.collectAsStateWithLifecycle()
     val trackTagOverrides by app.playbackManager.trackTagOverrides.collectAsStateWithLifecycle()
     val ambientSoundscape by app.prefs.ambientSoundscapeState.collectAsStateWithLifecycle(initialValue = AmbientSoundscapeState())
+    val wakeAlarmConfig by app.prefs.wakeAlarmConfig.collectAsStateWithLifecycle(initialValue = WakeAlarmConfig())
 
     val favorites by app.libraryRepository.favorites.collectAsStateWithLifecycle(initialValue = emptyList())
     val history by app.libraryRepository.history.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -320,6 +346,12 @@ private fun OrbiTuneRoot(
     var showShareLyricCard by remember { mutableStateOf(false) }
     var shareTargetTrack by remember { mutableStateOf<Track?>(null) }
     var shareStudioInitialMode by remember { mutableStateOf(ShareStudioMode.SONG_CARD_IPHONE) }
+    var shareSelectedLineIndices by remember { mutableStateOf<List<Int>>(emptyList()) }
+    var showLyricVideoStudio by remember { mutableStateOf(false) }
+    var lyricVideoTargetTrack by remember { mutableStateOf<Track?>(null) }
+    var showBpmMetronomeDialog by remember { mutableStateOf(false) }
+    var showMusicQuizDialog by remember { mutableStateOf(false) }
+    var showWakeAlarmDialog by remember { mutableStateOf(false) }
     var quickActionTrack by remember { mutableStateOf<Track?>(null) }
     var editingTagTrack by remember { mutableStateOf<Track?>(null) }
     var playlistTargetTrack by remember { mutableStateOf<Track?>(null) }
@@ -539,6 +571,8 @@ private fun OrbiTuneRoot(
                                 onOpenEqualizer = { showEqualizerSheet = true },
                                 onOpenSleepTimer = { showSleepTimerSheet = true },
                                 onOpenAmbientMixer = { showAmbientMixerSheet = true },
+                                onOpenMusicQuiz = { showMusicQuizDialog = true },
+                                onOpenWakeAlarm = { showWakeAlarmDialog = true },
                             )
                         }
 
@@ -622,6 +656,8 @@ private fun OrbiTuneRoot(
                                 onOpenSleepTimer = { showSleepTimerSheet = true },
                                 onBack = { navController.popBackStack() },
                                 onOpenAudioEffects = { showAudioEffectsSheet = true },
+                                onOpenBpmMetronome = { showBpmMetronomeDialog = true },
+                                onOpenWakeAlarm = { showWakeAlarmDialog = true },
                             )
                         }
 
@@ -833,6 +869,7 @@ private fun OrbiTuneRoot(
                 onOpenShareLyricCard = {
                     shareTargetTrack = playerState.currentTrack
                     shareStudioInitialMode = ShareStudioMode.LYRIC_CARD
+                    shareSelectedLineIndices = emptyList()
                     showShareLyricCard = true
                 },
                 onDownloadTrack = { app.playbackManager.downloadTrack(it) },
@@ -860,7 +897,12 @@ private fun OrbiTuneRoot(
                 onOpenShareSongCard = {
                     shareTargetTrack = playerState.currentTrack
                     shareStudioInitialMode = ShareStudioMode.SONG_CARD_IPHONE
+                    shareSelectedLineIndices = emptyList()
                     showShareLyricCard = true
+                },
+                onOpenLyricVideoStudio = {
+                    lyricVideoTargetTrack = playerState.currentTrack
+                    showLyricVideoStudio = true
                 },
             )
         }
@@ -897,12 +939,14 @@ private fun OrbiTuneRoot(
                 onOpenShareLyricCard = {
                     shareTargetTrack = playerState.currentTrack
                     shareStudioInitialMode = ShareStudioMode.LYRIC_CARD
+                    shareSelectedLineIndices = emptyList()
                     showShareLyricCard = true
                 },
                 onClose = { showFullLyrics = false },
                 onOpenShareSongCard = {
                     shareTargetTrack = playerState.currentTrack
                     shareStudioInitialMode = ShareStudioMode.SONG_CARD_IPHONE
+                    shareSelectedLineIndices = emptyList()
                     showShareLyricCard = true
                 },
                 onSavePerTrackOffset = { offsetMs ->
@@ -917,6 +961,16 @@ private fun OrbiTuneRoot(
                 onOpenDrivingMode = { showDrivingMode = true },
                 onOpenLockScreenMode = ::openLockScreenLyricsPreview,
                 onToggleVocalReducer = { app.playbackManager.setVocalReducerEnabled(!playerState.vocalReducerEnabled) },
+                onOpenLyricVideoStudio = {
+                    lyricVideoTargetTrack = playerState.currentTrack
+                    showLyricVideoStudio = true
+                },
+                onOpenShareLyricCardWithLines = { lines ->
+                    shareTargetTrack = playerState.currentTrack
+                    shareStudioInitialMode = ShareStudioMode.LYRIC_CARD
+                    shareSelectedLineIndices = lines
+                    showShareLyricCard = true
+                },
             )
         }
 
@@ -952,6 +1006,8 @@ private fun OrbiTuneRoot(
             onDismiss = { showQueueSheet = false },
             smartAutoplayEnabled = audioPlaybackConfig.smartAutoplayEnabled,
             onToggleSmartAutoplay = { app.playbackManager.setSmartAutoplayEnabled(it) },
+            onVibeMatchQueue = { app.playbackManager.reorderQueueByVibeMatch() },
+            onClearPlayedQueue = { app.playbackManager.clearPlayedFromQueue() },
         )
     }
 
@@ -968,9 +1024,15 @@ private fun OrbiTuneRoot(
             onClearAbLoop = { app.playbackManager.clearAbLoop() },
             onDismiss = { showAudioEffectsSheet = false },
             onSetVocalReducerEnabled = { app.playbackManager.setVocalReducerEnabled(it) },
+            onSetSkipSilenceEnabled = { app.playbackManager.setSkipSilenceEnabled(it) },
+            onSetLoudnessLimiterEnabled = { app.playbackManager.setLoudnessLimiterEnabled(it) },
             onOpenAmbientMixer = {
                 showAudioEffectsSheet = false
                 showAmbientMixerSheet = true
+            },
+            onOpenBpmMetronome = {
+                showAudioEffectsSheet = false
+                showBpmMetronomeDialog = true
             },
         )
     }
@@ -1042,6 +1104,7 @@ private fun OrbiTuneRoot(
                 onDismiss = {
                     showShareLyricCard = false
                     shareTargetTrack = null
+                    shareSelectedLineIndices = emptyList()
                 },
                 onShowMessage = { msg -> Toast.makeText(app, msg, Toast.LENGTH_SHORT).show() },
                 playbackPositionMs = if (current.id == playerState.currentTrack?.id) playerState.positionMs else 60_000L,
@@ -1049,8 +1112,74 @@ private fun OrbiTuneRoot(
                     if (current.id == playerState.currentTrack?.id) playerState.durationMs else 180_000L,
                 ),
                 initialMode = shareStudioInitialMode,
+                initialSelectedIndices = shareSelectedLineIndices,
             )
         }
+    }
+
+    if (showLyricVideoStudio) {
+        val target = lyricVideoTargetTrack ?: playerState.currentTrack
+        target?.let { current ->
+            val matchingLyrics = if (current.id == playerState.currentTrack?.id) {
+                lyricsState
+            } else {
+                LyricsState(trackId = current.id)
+            }
+            LyricVideoStudioDialog(
+                track = current,
+                lyricsState = matchingLyrics,
+                paletteColors = playerState.gradientColors,
+                playbackPositionMs = if (current.id == playerState.currentTrack?.id) playerState.positionMs else 0L,
+                playbackDurationMs = (current.durationSec * 1000L).coerceAtLeast(
+                    if (current.id == playerState.currentTrack?.id) playerState.durationMs else 180_000L,
+                ),
+                localAudioPath = app.playbackManager.getLocalPlayablePathForTrack(current),
+                onDismiss = {
+                    showLyricVideoStudio = false
+                    lyricVideoTargetTrack = null
+                },
+                onShowMessage = { msg -> Toast.makeText(app, msg, Toast.LENGTH_SHORT).show() },
+            )
+        }
+    }
+
+    if (showBpmMetronomeDialog) {
+        BpmMetronomeDialog(onDismiss = { showBpmMetronomeDialog = false })
+    }
+
+    if (showMusicQuizDialog) {
+        val candidates = remember(favorites, history, playerState.queue) {
+            (favorites + history + playerState.queue).distinctBy { it.id }
+        }
+        MusicQuizDialog(
+            candidateTracks = candidates,
+            currentTrack = playerState.currentTrack,
+            lyricsState = lyricsState,
+            onPlayPreviewClip = { app.playbackManager.playTrack(it) },
+            onDismiss = { showMusicQuizDialog = false },
+        )
+    }
+
+    if (showWakeAlarmDialog) {
+        WakeAlarmDialog(
+            initialConfig = wakeAlarmConfig,
+            onSave = { cfg ->
+                scope.launch { app.prefs.saveWakeAlarmConfig(cfg) }
+                if (cfg.enabled) {
+                    WakeAlarmReceiver.scheduleWakeAlarm(app, cfg)
+                    val timeLabel = String.format(Locale.US, "%02d:%02d", cfg.hour, cfg.minute)
+                    Toast.makeText(
+                        app,
+                        formatLocalized(s.wakeAlarmScheduledToastFmt, timeLabel),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                } else {
+                    WakeAlarmReceiver.cancelWakeAlarm(app)
+                    Toast.makeText(app, s.wakeAlarmCancelledToast, Toast.LENGTH_SHORT).show()
+                }
+            },
+            onDismiss = { showWakeAlarmDialog = false },
+        )
     }
 
     quickActionTrack?.let { target ->

@@ -49,6 +49,10 @@ import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import java.io.File
@@ -92,6 +96,7 @@ import app.orbitune.data.model.LyricsRenderEngine
 import app.orbitune.data.model.LyricsState
 import app.orbitune.data.model.NowPlayingConfig
 import app.orbitune.data.model.NowPlayingCoverStyle
+import app.orbitune.data.model.highResArtworkUrl
 import app.orbitune.i18n.LocalAppStrings
 import app.orbitune.i18n.formatLocalized
 import app.orbitune.playback.PlayerUiState
@@ -137,6 +142,8 @@ fun FullLyricsScreen(
     onOpenDrivingMode: () -> Unit = {},
     onOpenLockScreenMode: () -> Unit = {},
     onToggleVocalReducer: () -> Unit = {},
+    onOpenLyricVideoStudio: () -> Unit = {},
+    onOpenShareLyricCardWithLines: (List<Int>) -> Unit = { onOpenShareLyricCard() },
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
@@ -157,6 +164,10 @@ fun FullLyricsScreen(
     var moreExpanded by remember { mutableStateOf(false) }
     var shareMenuExpanded by remember { mutableStateOf(false) }
     var showControls by remember { mutableStateOf(true) }
+    var chordModeEnabled by remember(track?.id) { mutableStateOf(false) }
+    var chordTransposeSemitones by remember(track?.id) { mutableStateOf(0) }
+    var selectedLineIndices by remember(track?.id, lyricsState.lines.size) { mutableStateOf<Set<Int>>(emptySet()) }
+    val selectionMode = selectedLineIndices.isNotEmpty()
 
     LaunchedEffect(
         showControls,
@@ -167,19 +178,27 @@ fun FullLyricsScreen(
         showSearchDialog,
         moreExpanded,
         shareMenuExpanded,
+        selectionMode,
+        chordModeEnabled,
     ) {
-        if (!nowPlayingConfig.lyricsZenAutoHide) {
+        if (!nowPlayingConfig.lyricsZenAutoHide || selectionMode) {
             showControls = true
             return@LaunchedEffect
         }
-        val dialogOrMenuOpen = showSyncPopup || showTypographyBar || showSearchDialog || moreExpanded || shareMenuExpanded
+        val dialogOrMenuOpen = showSyncPopup || showTypographyBar || showSearchDialog || moreExpanded || shareMenuExpanded || chordModeEnabled
         if (showControls && playerState.isPlaying && !dialogOrMenuOpen) {
             delay(4_500L)
             showControls = false
         }
     }
 
-    BackHandler(onBack = onClose)
+    BackHandler {
+        if (selectionMode) {
+            selectedLineIndices = emptySet()
+        } else {
+            onClose()
+        }
+    }
 
     val primaryTarget = playerState.gradientColors.getOrElse(0) { Color(0xFF1F3B5C) }
     val midTarget = playerState.gradientColors.getOrElse(1) { Color(0xFF3E6CA6) }
@@ -301,6 +320,25 @@ fun FullLyricsScreen(
                             }
 
                             IconButton(
+                                onClick = { chordModeEnabled = !chordModeEnabled },
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (chordModeEnabled) inkColor.copy(alpha = 0.28f)
+                                        else inkColor.copy(alpha = 0.10f),
+                                    )
+                                    .testTag("lyrics_chord_mode_toggle"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.MusicNote,
+                                    contentDescription = s.chordModeTitle,
+                                    tint = if (chordModeEnabled) inkColor else inkColor.copy(alpha = 0.78f),
+                                    modifier = Modifier.size(17.dp),
+                                )
+                            }
+
+                            IconButton(
                                 onClick = onToggleVocalReducer,
                                 modifier = Modifier
                                     .size(34.dp)
@@ -352,6 +390,65 @@ fun FullLyricsScreen(
                                     tint = inkColor.copy(alpha = 0.88f),
                                     modifier = Modifier.size(17.dp),
                                 )
+                            }
+                        }
+                    }
+
+                    AnimatedVisibility(visible = chordModeEnabled) {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = inkColor.copy(alpha = 0.12f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 18.dp, vertical = 4.dp)
+                                .testTag("lyrics_chord_transpose_bar"),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(
+                                    text = formatLocalized(s.chordTransposeFmt, chordTransposeSemitones),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = inkColor,
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    IconButton(
+                                        onClick = { chordTransposeSemitones = (chordTransposeSemitones - 1).coerceIn(-6, 6) },
+                                        modifier = Modifier.size(32.dp).testTag("chord_transpose_down"),
+                                    ) {
+                                        Icon(Icons.Filled.Remove, contentDescription = "-1", tint = inkColor, modifier = Modifier.size(16.dp))
+                                    }
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = inkColor.copy(alpha = 0.14f),
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .clickable { chordTransposeSemitones = 0 }
+                                            .testTag("chord_transpose_reset"),
+                                    ) {
+                                        Text(
+                                            text = "0",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = inkColor,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { chordTransposeSemitones = (chordTransposeSemitones + 1).coerceIn(-6, 6) },
+                                        modifier = Modifier.size(32.dp).testTag("chord_transpose_up"),
+                                    ) {
+                                        Icon(Icons.Filled.Add, contentDescription = "+1", tint = inkColor, modifier = Modifier.size(16.dp))
+                                    }
+                                }
                             }
                         }
                     }
@@ -436,12 +533,107 @@ fun FullLyricsScreen(
                 playbackPositionMs = playerState.positionMs,
                 lyricsSyncOffsetMs = nowPlayingConfig.lyricsSyncOffsetMs,
                 isPlaying = playerState.isPlaying,
+                playbackSpeed = playerState.playbackSpeed,
                 onOpenManualSearch = { showSearchDialog = true },
-                onSurfaceTap = { showControls = !showControls },
+                onSurfaceTap = {
+                    if (!selectionMode) {
+                        showControls = !showControls
+                    }
+                },
+                chordModeEnabled = chordModeEnabled,
+                chordTransposeSemitones = chordTransposeSemitones,
+                chordSongSeed = "${track?.title.orEmpty()}_${track?.artist.orEmpty()}",
+                selectionMode = selectionMode,
+                selectedLineIndices = selectedLineIndices,
+                onToggleLineSelection = { idx ->
+                    val next = selectedLineIndices.toMutableSet()
+                    if (idx in next) {
+                        next.remove(idx)
+                    } else if (next.size < 5) {
+                        next.add(idx)
+                    }
+                    selectedLineIndices = next
+                },
+                onEnterSelectionWithLine = { idx ->
+                    if (idx !in selectedLineIndices) {
+                        selectedLineIndices = (selectedLineIndices + idx).take(5).toSet()
+                    }
+                },
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
             )
+
+            AnimatedVisibility(visible = selectionMode) {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = inkColor.copy(alpha = 0.16f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 6.dp)
+                        .testTag("lyrics_multi_select_bar"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = formatLocalized(s.multiSelectLyricsCountFmt, selectedLineIndices.size),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = inkColor,
+                        )
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OutlinedButton(
+                                onClick = {
+                                    val chosenText = selectedLineIndices.sorted()
+                                        .mapNotNull { lyricsState.lines.getOrNull(it)?.text }
+                                        .joinToString("\n")
+                                    if (chosenText.isNotBlank()) {
+                                        clipboard.setText(AnnotatedString(chosenText))
+                                        Toast.makeText(context, s.lyricsCopiedToast, Toast.LENGTH_SHORT).show()
+                                    }
+                                    selectedLineIndices = emptySet()
+                                },
+                                modifier = Modifier.testTag("multi_select_copy_btn"),
+                            ) {
+                                Text(s.copyActionShort, color = inkColor)
+                            }
+                            Button(
+                                onClick = {
+                                    val chosen = selectedLineIndices.sorted()
+                                    selectedLineIndices = emptySet()
+                                    onOpenShareLyricCardWithLines(chosen)
+                                },
+                                modifier = Modifier.testTag("multi_select_share_btn"),
+                            ) {
+                                Text(s.share)
+                            }
+                            IconButton(
+                                onClick = {
+                                    selectedLineIndices = emptySet()
+                                    onOpenLyricVideoStudio()
+                                },
+                                modifier = Modifier.size(36.dp).testTag("multi_select_video_btn"),
+                            ) {
+                                Icon(Icons.Filled.Videocam, contentDescription = s.videoStudioTitle, tint = inkColor, modifier = Modifier.size(18.dp))
+                            }
+                            IconButton(
+                                onClick = { selectedLineIndices = emptySet() },
+                                modifier = Modifier.size(34.dp).testTag("multi_select_clear_btn"),
+                            ) {
+                                Icon(Icons.Filled.Close, contentDescription = s.clear, tint = inkColor, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            }
 
             // Persistent / Zen-Hideable Minimalist Bottom Deck
             AnimatedVisibility(
@@ -469,7 +661,7 @@ fun FullLyricsScreen(
                         ) {
                             if (!track?.thumbnailUrl.isNullOrBlank()) {
                                 AsyncImage(
-                                    model = track!!.thumbnailUrl,
+                                    model = highResArtworkUrl(track!!.thumbnailUrl, size = 320),
                                     contentDescription = track.title,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize(),
@@ -586,6 +778,14 @@ fun FullLyricsScreen(
                                         onClick = {
                                             moreExpanded = false
                                             onOpenShareLyricCard()
+                                        },
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(s.videoStudioTitle) },
+                                        leadingIcon = { Icon(Icons.Filled.Videocam, contentDescription = null) },
+                                        onClick = {
+                                            moreExpanded = false
+                                            onOpenLyricVideoStudio()
                                         },
                                     )
                                 }
@@ -759,6 +959,14 @@ fun FullLyricsScreen(
                                     onClick = {
                                         shareMenuExpanded = false
                                         onOpenShareLyricCard()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(s.videoStudioTitle) },
+                                    leadingIcon = { Icon(Icons.Filled.Videocam, contentDescription = null) },
+                                    onClick = {
+                                        shareMenuExpanded = false
+                                        onOpenLyricVideoStudio()
                                     },
                                 )
                             }

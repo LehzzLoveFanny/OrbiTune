@@ -5,9 +5,11 @@ import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.media.audiofx.BassBoost
+import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.Equalizer
 import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.PresetReverb
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import app.orbitune.data.model.AudioRouteType
@@ -34,8 +36,10 @@ class OrbiTuneAudioEffects(
     private var bassBoost: BassBoost? = null
     private var loudnessEnhancer: LoudnessEnhancer? = null
     private var presetReverb: PresetReverb? = null
+    private var dynamicsProcessing: DynamicsProcessing? = null
     private var normalizationEnabled: Boolean = false
     private var reverbEnabled: Boolean = false
+    private var loudnessLimiterEnabled: Boolean = false
     private var currentSessionId: Int = 0
 
     private val _state = MutableStateFlow(EqualizerState())
@@ -108,6 +112,7 @@ class OrbiTuneAudioEffects(
             val audioCfg = prefs.audioPlaybackConfig.first()
             normalizationEnabled = audioCfg.volumeNormalization
             reverbEnabled = audioCfg.reverbEnabled
+            loudnessLimiterEnabled = audioCfg.loudnessLimiterEnabled
             val routeProfile = if (audioCfg.autoEqProfileEnabled) {
                 prefs.getDeviceEqProfiles()[_currentAudioRoute.value]
             } else {
@@ -120,6 +125,7 @@ class OrbiTuneAudioEffects(
                 savedBands = routeProfile?.bandLevels?.takeIf { it.isNotEmpty() } ?: saved.third,
                 normalize = audioCfg.volumeNormalization,
                 reverb = audioCfg.reverbEnabled,
+                limiter = audioCfg.loudnessLimiterEnabled,
             )
         }
     }
@@ -174,6 +180,7 @@ class OrbiTuneAudioEffects(
         savedBands: List<Short>,
         normalize: Boolean,
         reverb: Boolean,
+        limiter: Boolean,
     ) {
         runCatching {
             val eq = Equalizer(0, sessionId).apply { enabled = savedEnabled }
@@ -185,9 +192,14 @@ class OrbiTuneAudioEffects(
                     }
                 }
             }.getOrNull()
+            val targetGainMb = when {
+                normalize && limiter -> 140
+                normalize -> 280
+                else -> 0
+            }
             val le = runCatching {
                 LoudnessEnhancer(sessionId).apply {
-                    setTargetGain(if (normalize) 280 else 0)
+                    setTargetGain(targetGainMb)
                     enabled = normalize
                 }
             }.getOrNull()
@@ -197,11 +209,13 @@ class OrbiTuneAudioEffects(
                     enabled = reverb
                 }
             }.getOrNull()
+            val dp = if (limiter) createPeakLimiter(sessionId, enabled = true) else null
 
             equalizer = eq
             bassBoost = bb
             loudnessEnhancer = le
             presetReverb = rv
+            dynamicsProcessing = dp
 
             val range = eq.bandLevelRange
             val minMb = range.getOrNull(0) ?: -1500
@@ -219,21 +233,71 @@ class OrbiTuneAudioEffects(
         }
     }
 
+    private fun createPeakLimiter(sessionId: Int, enabled: Boolean): DynamicsProcessing? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return null
+        return runCatching {
+            val config = DynamicsProcessing.Config.Builder(
+                DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                1,
+                false,
+                0,
+                false,
+                0,
+                false,
+                0,
+                true,
+            ).build()
+            DynamicsProcessing(0, sessionId, config).apply {
+                setLimiterAllChannelsTo(
+                    DynamicsProcessing.Limiter(
+                        true,
+                        true,
+                        0,
+                        8f,
+                        75f,
+                        8f,
+                        -1.5f,
+                        0f,
+                    ),
+                )
+                this.enabled = enabled
+            }
+        }.getOrNull()
+    }
+
     fun setNormalizationEnabled(enabled: Boolean) {
         normalizationEnabled = enabled
+        val gainMb = when {
+            enabled && loudnessLimiterEnabled -> 140
+            enabled -> 280
+            else -> 0
+        }
         val le = loudnessEnhancer
         if (le == null && currentSessionId > 0) {
             loudnessEnhancer = runCatching {
                 LoudnessEnhancer(currentSessionId).apply {
-                    setTargetGain(if (enabled) 280 else 0)
+                    setTargetGain(gainMb)
                     this.enabled = enabled
                 }
             }.getOrNull()
         } else {
             runCatching {
-                le?.setTargetGain(if (enabled) 280 else 0)
+                le?.setTargetGain(gainMb)
                 le?.enabled = enabled
             }
+        }
+    }
+
+    fun setLoudnessLimiterEnabled(enabled: Boolean) {
+        loudnessLimiterEnabled = enabled
+        val dp = dynamicsProcessing
+        if (dp == null && currentSessionId > 0 && enabled) {
+            dynamicsProcessing = createPeakLimiter(currentSessionId, enabled = true)
+        } else {
+            runCatching { dp?.enabled = enabled }
+        }
+        if (normalizationEnabled) {
+            setNormalizationEnabled(true)
         }
     }
 
@@ -376,10 +440,12 @@ class OrbiTuneAudioEffects(
         runCatching { bassBoost?.release() }
         runCatching { loudnessEnhancer?.release() }
         runCatching { presetReverb?.release() }
+        runCatching { dynamicsProcessing?.release() }
         equalizer = null
         bassBoost = null
         loudnessEnhancer = null
         presetReverb = null
+        dynamicsProcessing = null
         currentSessionId = 0
     }
 

@@ -25,9 +25,12 @@ import app.orbitune.data.model.SongMoment
 import app.orbitune.data.model.ThemeAccentMode
 import app.orbitune.data.model.Track
 import app.orbitune.data.model.TrackTagOverride
+import app.orbitune.data.model.WakeAlarmConfig
+import app.orbitune.data.model.highResArtworkUrl
 import app.orbitune.i18n.AppLanguage
 import app.orbitune.i18n.formatLocalized
 import app.orbitune.i18n.stringsFor
+import app.orbitune.lyrics.OrbiTuneChords
 import app.orbitune.lyrics.OrbiTuneLyricsParser
 import app.orbitune.overlay.IslandConfig
 import app.orbitune.overlay.IslandPreset
@@ -35,6 +38,14 @@ import app.orbitune.overlay.IslandStyle
 import app.orbitune.overlay.Spring
 import app.orbitune.playback.PlaybackManager
 import app.orbitune.playback.PlayerUiState
+import app.orbitune.playback.WakeAlarmReceiver
+import app.orbitune.ui.components.BpmMetronomeHelper
+import app.orbitune.ui.components.OrbiTuneLetterKind
+import app.orbitune.ui.components.OrbiTuneLyricsClock
+import app.orbitune.ui.components.OrbiTuneScrollGlide
+import app.orbitune.ui.components.VideoParticleEngine
+import app.orbitune.ui.components.VideoParticleStyle
+import app.orbitune.ui.components.buildOrbiTuneLetterPlan
 import app.orbitune.ui.components.computeLineFilledChars
 import app.orbitune.ui.components.formatDuration
 import app.orbitune.ui.components.formatMillis
@@ -294,9 +305,31 @@ class OrbiTuneUnitTest {
             assertTrue(s.continueListeningTitle.isNotBlank())
             assertTrue(s.visualSyncTitle.isNotBlank())
             assertTrue(s.visualSyncHere.isNotBlank())
+            assertTrue(s.queueVibeMatch.isNotBlank())
+            assertTrue(s.queueClearPlayed.isNotBlank())
+            assertTrue(s.skipSilenceTitle.isNotBlank())
+            assertTrue(s.loudnessLimiterTitle.isNotBlank())
+            assertTrue(s.bpmMetronomeTitle.isNotBlank())
+            assertTrue(s.wakeAlarmTitle.isNotBlank())
+            assertTrue(s.musicQuizTitle.isNotBlank())
+            assertTrue(s.recapPassportAction.isNotBlank())
+            assertTrue(s.cacheCleanerTitle.isNotBlank())
+            assertTrue(s.videoStudioTitle.isNotBlank())
+            assertTrue(s.videoParticleNone.isNotBlank())
+            assertTrue(s.customWallpaperTitle.isNotBlank())
+            assertTrue(s.hapticBassPulseTitle.isNotBlank())
+            assertTrue(s.chordModeTitle.isNotBlank())
+            assertTrue(s.copyActionShort.isNotBlank())
+            assertTrue(formatLocalized(s.videoStudioRangeFmt, "0:10", "0:40", 30L).contains("30"))
+            assertTrue(formatLocalized(s.videoStudioExportingFmt, 50).contains("50"))
+            assertTrue(formatLocalized(s.chordTransposeFmt, 2).contains("+2"))
+            assertTrue(formatLocalized(s.multiSelectLyricsCountFmt, 3).contains("3"))
             assertTrue(formatLocalized(s.upNextPillFmt, "Blue").contains("Blue"))
             assertTrue(formatLocalized(s.duplicatesCleanedFmt, 3).contains("3"))
             assertTrue(formatLocalized(s.quickPlaylistCreatedFmt, "Mix").contains("Mix"))
+            assertTrue(formatLocalized(s.wakeAlarmScheduledToastFmt, "07:00").contains("07:00"))
+            assertTrue(formatLocalized(s.musicQuizScoreFmt, 30).contains("30"))
+            assertTrue(formatLocalized(s.cacheCleanerSizeFmt, "12 MB").contains("12 MB"))
             ThemeAccentMode.entries.forEach { assertTrue(s.themeAccentLabel(it).isNotBlank()) }
             PlaybackEffectPreset.entries.forEach { assertTrue(s.effectPresetLabel(it).isNotBlank()) }
             LyricsRenderEngine.entries.forEach { assertTrue(s.lyricsRenderEngineLabel(it).isNotBlank()) }
@@ -493,5 +526,87 @@ class OrbiTuneUnitTest {
         assertEquals(5.5f, computeLineFilledChars(lineTimed, 2_000L), 0.1f)
         assertEquals(11f, computeLineFilledChars(lineTimed, 4_000L), 0.01f)
     }
+
+    @Test
+    fun lyricsMotionClockGlideAndLetterPlan_workAsExpected() {
+        val clock = OrbiTuneLyricsClock()
+        assertEquals(1_000L, clock.update(10_000_000L, 1_000L, playing = true, speed = 1f))
+        assertFalse(clock.jumped)
+
+        val stepped = clock.update(26_666_667L, 1_017L, playing = true, speed = 1f)
+        assertTrue(stepped in 1_005L..1_030L)
+        assertFalse(clock.jumped)
+
+        // Seeking forward triggers instant jump
+        val seeked = clock.update(43_333_334L, 15_000L, playing = true, speed = 1f)
+        assertEquals(15_000L, seeked)
+        assertTrue(clock.jumped)
+
+        val glide = OrbiTuneScrollGlide()
+        glide.snapTo(0f, 0L)
+        glide.glideTo(400f, 1_000_000L)
+        assertTrue(glide.valueAt(200_000_000L) > 150f)
+        assertTrue(glide.valueAt(900_000_000L) > 395f)
+
+        val heldLine = LyricLineUi(startMs = 1_000L, endMs = 4_000L, text = "Oh-oh-oh tonight")
+        val letterPlan = buildOrbiTuneLetterPlan(heldLine, 4_000L)
+        assertEquals(OrbiTuneLetterKind.LETTERS, letterPlan?.kind)
+        assertTrue(letterPlan!!.words.first().held)
+
+        val rtlLine = LyricLineUi(startMs = 1_000L, endMs = 4_000L, text = "مرحبا بكم")
+        val wordPlan = buildOrbiTuneLetterPlan(rtlLine, 4_000L)
+        assertEquals(OrbiTuneLetterKind.WORDS, wordPlan?.kind)
+
+        val plainLine = LyricLineUi(startMs = 1_000L, endMs = 4_000L, text = "Plain smooth line")
+        assertNull(buildOrbiTuneLetterPlan(plainLine, 4_000L))
+    }
+
+    @Test
+    fun releaseReadinessFeatures_artworkChordsVibeMatchBpmAlarmAndParticles_workAsExpected() {
+        assertEquals(
+            "https://lh3.googleusercontent.com/abc=w1080-h1080-l90-rj",
+            highResArtworkUrl("https://lh3.googleusercontent.com/abc=w120-h120-l90-rj", 1080),
+        )
+        assertEquals(
+            "https://yt3.ggpht.com/xyz=w1080-h1080-l90-rj",
+            highResArtworkUrl("https://yt3.ggpht.com/xyz=s120-c-k-c0x00ffffff-no-rj", 1080),
+        )
+        assertEquals(
+            "https://i.ytimg.com/vi/abc123/sddefault.jpg",
+            highResArtworkUrl("https://i.ytimg.com/vi/abc123/hqdefault.jpg"),
+        )
+
+        assertEquals("Bm", OrbiTuneChords.transposeChord("Am", 2))
+        assertEquals("F/C", OrbiTuneChords.transposeChord("C/G", 5))
+        val inlineChords = OrbiTuneChords.lineChordsFor(
+            lineText = "[Dm7]Waiting for [G7]sunrise",
+            lineIndex = 0,
+            songSeed = "seed1",
+            transposeSemitones = 2,
+        )
+        assertEquals(listOf("Em7", "A7"), inlineChords)
+
+        val seed = Track(id = "s", title = "Seed", artist = "Artist A", durationSec = 200)
+        val u1 = Track(id = "u1", title = "U1", artist = "Artist A", durationSec = 202)
+        val u2 = Track(id = "u2", title = "U2", artist = "Artist B", durationSec = 205)
+        val matched = PlaybackManager.computeVibeMatchedUpcoming(seed, listOf(u1, u2, u1))
+        assertEquals(2, matched.size)
+        assertEquals("u2", matched.first().id)
+
+        assertEquals(120, BpmMetronomeHelper.computeTapBpm(listOf(1000L, 1500L, 2000L, 2500L)))
+        assertNull(BpmMetronomeHelper.computeTapBpm(listOf(1000L)))
+
+        val now = 1_700_000_000_000L
+        val nextAlarm = WakeAlarmReceiver.computeNextAlarmTriggerMillis(7, 30, nowMillis = now)
+        assertTrue(nextAlarm > now)
+        val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
+        val wakeCfg = WakeAlarmConfig(enabled = true, hour = 6, minute = 45, fadeInSec = 30)
+        assertEquals(wakeCfg, json.decodeFromString<WakeAlarmConfig>(json.encodeToString(wakeCfg)))
+
+        assertTrue(VideoParticleEngine.generateParticles(VideoParticleStyle.NONE, 0.8f).isEmpty())
+        assertTrue(VideoParticleEngine.generateParticles(VideoParticleStyle.STARDUST, 0.8f).isNotEmpty())
+        assertTrue(VideoParticleEngine.generateParticles(VideoParticleStyle.EMBERS, 0.8f).isNotEmpty())
+    }
 }
+
 

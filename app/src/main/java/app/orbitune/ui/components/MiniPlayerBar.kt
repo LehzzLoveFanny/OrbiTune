@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.orbitune.data.model.Track
+import app.orbitune.data.model.highResArtworkUrl
 import app.orbitune.i18n.LocalAppStrings
 import app.orbitune.ui.theme.LocalOrbiTuneColors
 import app.orbitune.ui.theme.SilverBlueGlow
@@ -161,7 +162,7 @@ fun MiniPlayerBar(
                     ) {
                         if (track.thumbnailUrl.isNotBlank()) {
                             AsyncImage(
-                                model = track.thumbnailUrl,
+                                model = highResArtworkUrl(track.thumbnailUrl, size = 320),
                                 contentDescription = track.title,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.matchParentSize(),

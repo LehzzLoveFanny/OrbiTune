@@ -101,6 +101,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.LocalCafe
 import androidx.compose.material.icons.filled.Spa
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.WaterDrop
 import androidx.compose.material.icons.filled.Waves
 import androidx.compose.material.icons.filled.Album
@@ -136,7 +138,10 @@ fun AudioEffectsBottomSheet(
     onClearAbLoop: () -> Unit,
     onDismiss: () -> Unit,
     onSetVocalReducerEnabled: (Boolean) -> Unit = {},
+    onSetSkipSilenceEnabled: (Boolean) -> Unit = {},
+    onSetLoudnessLimiterEnabled: (Boolean) -> Unit = {},
     onOpenAmbientMixer: (() -> Unit)? = null,
+    onOpenBpmMetronome: (() -> Unit)? = null,
 ) {
     val colors = LocalOrbiTuneColors.current
     val s = LocalAppStrings.current
@@ -312,6 +317,40 @@ fun AudioEffectsBottomSheet(
                             modifier = Modifier.testTag("karaoke_vocal_cut_switch"),
                         )
                     }
+                    HorizontalDivider(color = colors.divider)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.FastForward, contentDescription = null, tint = Color(0xFF0A84FF), modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(s.skipSilenceTitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                            Text(s.skipSilenceDesc, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        }
+                        Switch(
+                            checked = audioConfig.skipSilenceEnabled,
+                            onCheckedChange = onSetSkipSilenceEnabled,
+                            modifier = Modifier.testTag("skip_silence_switch"),
+                        )
+                    }
+                    HorizontalDivider(color = colors.divider)
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.VolumeUp, contentDescription = null, tint = Color(0xFFFF9F0A), modifier = Modifier.size(20.dp))
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(s.loudnessLimiterTitle, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, color = colors.textPrimary)
+                            Text(s.loudnessLimiterDesc, style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                        }
+                        Switch(
+                            checked = audioConfig.loudnessLimiterEnabled,
+                            onCheckedChange = onSetLoudnessLimiterEnabled,
+                            modifier = Modifier.testTag("loudness_limiter_switch"),
+                        )
+                    }
                 }
             }
 
@@ -379,6 +418,23 @@ fun AudioEffectsBottomSheet(
                     Icon(Icons.Filled.Spa, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(s.ambientMixerTitle)
+                }
+            }
+
+            if (onOpenBpmMetronome != null) {
+                OutlinedButton(
+                    onClick = {
+                        onDismiss()
+                        onOpenBpmMetronome()
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("audio_effects_open_bpm_button"),
+                ) {
+                    Icon(Icons.Filled.TouchApp, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(s.bpmMetronomeTitle)
                 }
             }
 

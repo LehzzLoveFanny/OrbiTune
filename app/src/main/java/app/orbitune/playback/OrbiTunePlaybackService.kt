@@ -329,6 +329,15 @@ class OrbiTunePlaybackService : MediaSessionService() {
         }
 
         serviceScope.launch {
+            app.prefs.audioPlaybackConfig.collect { cfg ->
+                if (player.skipSilenceEnabled != cfg.skipSilenceEnabled) {
+                    player.skipSilenceEnabled = cfg.skipSilenceEnabled
+                }
+                app.audioEffects.setLoudnessLimiterEnabled(cfg.loudnessLimiterEnabled)
+            }
+        }
+
+        serviceScope.launch {
             combine(
                 app.playbackManager.playerState,
                 app.prefs.audioPlaybackConfig,
@@ -448,6 +457,17 @@ class OrbiTunePlaybackService : MediaSessionService() {
         return listOf(shuffleBtn, repeatBtn, favBtn)
     }
 
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_WAKE_ALARM_START) {
+            val fadeSec = intent.getIntExtra(EXTRA_WAKE_FADE_SEC, 30)
+            val app = application as? OrbiTuneApp
+            if (app != null && app.isInitialized) {
+                app.playbackManager.startGentleWakePlayback(fadeSec)
+            }
+        }
+        return super.onStartCommand(intent, flags, startId)
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
         return mediaSession
     }
@@ -477,5 +497,7 @@ class OrbiTunePlaybackService : MediaSessionService() {
         const val CMD_TOGGLE_SHUFFLE = "app.orbitune.action.TOGGLE_SHUFFLE"
         const val CMD_CYCLE_REPEAT = "app.orbitune.action.CYCLE_REPEAT"
         const val CMD_TOGGLE_FAVORITE = "app.orbitune.action.TOGGLE_FAVORITE"
+        const val ACTION_WAKE_ALARM_START = "app.orbitune.action.WAKE_ALARM_START"
+        const val EXTRA_WAKE_FADE_SEC = "extra_wake_fade_sec"
     }
 }

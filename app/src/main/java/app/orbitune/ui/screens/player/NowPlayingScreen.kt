@@ -1,17 +1,26 @@
 package app.orbitune.ui.screens.player
 
+import android.content.Context
+import android.os.Build
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -63,6 +72,7 @@ import androidx.compose.material.icons.filled.SkipNext
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -109,6 +119,7 @@ import app.orbitune.data.model.NowPlayingConfig
 import app.orbitune.data.model.NowPlayingCoverStyle
 import app.orbitune.data.model.SongMoment
 import app.orbitune.data.model.Track
+import app.orbitune.data.model.highResArtworkUrl
 import app.orbitune.i18n.LocalAppStrings
 import app.orbitune.i18n.formatLocalized
 import app.orbitune.playback.PlayerUiState
@@ -170,6 +181,7 @@ fun NowPlayingScreen(
     onDeleteMoment: (Long) -> Unit = {},
     nextTrack: Track? = null,
     onOpenShareSongCard: () -> Unit = onOpenShareLyricCard,
+    onOpenLyricVideoStudio: () -> Unit = {},
 ) {
     val track = playerState.currentTrack
     if (track == null) {
@@ -182,12 +194,44 @@ fun NowPlayingScreen(
     var shareMenuExpanded by remember { mutableStateOf(false) }
     var seekFeedbackLabel by remember { mutableStateOf<String?>(null) }
     var seekFeedbackForward by remember { mutableStateOf(true) }
+    var heartBurstVisible by remember { mutableStateOf(false) }
     var dismissedUpNextForTrackId by remember(track.id) { mutableStateOf<String?>(null) }
+    var lastHapticPulseMs by remember { mutableStateOf(0L) }
+
+    val highResCoverUrl = remember(track.thumbnailUrl) {
+        highResArtworkUrl(track.thumbnailUrl, size = 1080)
+    }
+
+    val bassEnergy = remember(spectrumBands, playerState.isPlaying) {
+        if (!playerState.isPlaying || spectrumBands.isEmpty()) 0f
+        else ((spectrumBands.getOrElse(0) { 0f } + spectrumBands.getOrElse(1) { 0f }) * 0.5f).coerceIn(0f, 1f)
+    }
+    val reactiveCoverGlow by animateFloatAsState(
+        targetValue = bassEnergy,
+        animationSpec = tween(durationMillis = 90),
+        label = "reactive_cover_glow",
+    )
+
+    LaunchedEffect(bassEnergy, nowPlayingConfig.hapticBassPulseEnabled, playerState.isPlaying) {
+        if (nowPlayingConfig.hapticBassPulseEnabled && playerState.isPlaying && bassEnergy > 0.72f) {
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (now - lastHapticPulseMs >= 240L) {
+                lastHapticPulseMs = now
+                triggerBassHapticPulse(context, ((bassEnergy - 0.55f) / 0.45f).coerceIn(0.25f, 1f))
+            }
+        }
+    }
 
     LaunchedEffect(seekFeedbackLabel) {
         if (seekFeedbackLabel != null) {
             delay(750L)
             seekFeedbackLabel = null
+        }
+    }
+    LaunchedEffect(heartBurstVisible) {
+        if (heartBurstVisible) {
+            delay(700L)
+            heartBurstVisible = false
         }
     }
 
@@ -224,8 +268,20 @@ fun NowPlayingScreen(
     ) {
         val isLandscape = maxWidth > maxHeight && maxWidth >= 560.dp
 
-        // Background canvas / gradient
-        if (isFullBleed && !isLandscape) {
+        // Background canvas / gradient (always drawn BEFORE Full-Bleed cover so artwork stays razor-sharp!)
+        if (!nowPlayingConfig.customWallpaperUri.isNullOrBlank()) {
+            AsyncImage(
+                model = nowPlayingConfig.customWallpaperUri,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.46f)),
+            )
+        } else if (isFullBleed && !isLandscape) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -237,111 +293,6 @@ fun NowPlayingScreen(
                         ),
                     ),
             )
-            // Full-bleed top cover fading seamlessly into backdrop color (Ref Image 1)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fillMaxHeight(0.60f)
-                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-                    .drawWithContent {
-                        drawContent()
-                        drawRect(
-                            brush = Brush.verticalGradient(
-                                0.0f to Color.Black,
-                                0.64f to Color.Black,
-                                0.88f to Color.Black.copy(alpha = 0.35f),
-                                1.0f to Color.Transparent,
-                            ),
-                            blendMode = BlendMode.DstIn,
-                        )
-                    },
-            ) {
-                if (track.thumbnailUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = track.thumbnailUrl,
-                        contentDescription = track.title,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(deepColor),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            Icons.Filled.MusicNote,
-                            contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.5f),
-                            modifier = Modifier.size(96.dp),
-                        )
-                    }
-                }
-                // Double-tap left/right to seek +-10s, long press to bookmark Song Moment
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .pointerInput(track.id, playerState.positionMs, playerState.durationMs) {
-                            detectTapGestures(
-                                onDoubleTap = { offset ->
-                                    val dur = playerState.durationMs.coerceAtLeast(1L)
-                                    val cur = playerState.positionMs.coerceIn(0L, dur)
-                                    val isRight = offset.x > size.width * 0.5f
-                                    val target = if (isRight) {
-                                        (cur + 10_000L).coerceAtMost(dur)
-                                    } else {
-                                        (cur - 10_000L).coerceAtLeast(0L)
-                                    }
-                                    onSeekTo(target)
-                                    seekFeedbackForward = isRight
-                                    seekFeedbackLabel = if (isRight) "+10s" else "-10s"
-                                },
-                                onLongPress = { onAddMoment() },
-                            )
-                        },
-                )
-                androidx.compose.animation.AnimatedVisibility(
-                    visible = seekFeedbackLabel != null,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
-                    modifier = Modifier.align(Alignment.Center),
-                ) {
-                    Surface(
-                        shape = CircleShape,
-                        color = Color.Black.copy(alpha = 0.65f),
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (seekFeedbackForward) Icons.Filled.FastForward else Icons.Filled.FastRewind,
-                                contentDescription = if (seekFeedbackForward) s.quickSeekForwardCd else s.quickSeekBackwardCd,
-                                tint = Color.White,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Text(
-                                text = seekFeedbackLabel.orEmpty(),
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
-                }
-                // Subtle top scrim so "Sedang diputar" header stays crisp over bright cover tops
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(120.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent),
-                            ),
-                        ),
-                )
-            }
         } else {
             // Classic / Landscape Fluid Apple Music Gradient
             val fluidTransition = rememberInfiniteTransition(label = "apple_fluid_bg")
@@ -389,6 +340,7 @@ fun NowPlayingScreen(
             }
         }
 
+        // Ambient glow sits BEHIND the Full-Bleed artwork so the album cover is never hazed or washed out
         AmbientMotionSpectrumBackdrop(
             gradientColors = listOf(primaryColor, midColor, deepColor),
             spectrumBands = spectrumBands,
@@ -396,6 +348,133 @@ fun NowPlayingScreen(
             ambientMotionEnabled = nowPlayingConfig.ambientMotionEnabled,
             visualizerEnabled = nowPlayingConfig.visualizerBackdropEnabled,
         )
+
+        if (isFullBleed && !isLandscape) {
+            // Full-bleed top cover fading seamlessly into backdrop color
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.60f)
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                0.0f to Color.Black,
+                                0.68f to Color.Black,
+                                0.90f to Color.Black.copy(alpha = 0.35f),
+                                1.0f to Color.Transparent,
+                            ),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    },
+            ) {
+                if (highResCoverUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = highResCoverUrl,
+                        contentDescription = track.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(deepColor),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Filled.MusicNote,
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.5f),
+                            modifier = Modifier.size(96.dp),
+                        )
+                    }
+                }
+                // Double-tap left/right to seek +-10s, center to Like, long press to bookmark Song Moment
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(track.id, playerState.positionMs, playerState.durationMs, isFavorite) {
+                            detectTapGestures(
+                                onDoubleTap = { offset ->
+                                    val frac = offset.x / size.width.coerceAtLeast(1)
+                                    if (frac in 0.30f..0.70f) {
+                                        if (!isFavorite) onToggleFavorite(track)
+                                        heartBurstVisible = true
+                                    } else {
+                                        val dur = playerState.durationMs.coerceAtLeast(1L)
+                                        val cur = playerState.positionMs.coerceIn(0L, dur)
+                                        val isRight = frac > 0.70f
+                                        val target = if (isRight) {
+                                            (cur + 10_000L).coerceAtMost(dur)
+                                        } else {
+                                            (cur - 10_000L).coerceAtLeast(0L)
+                                        }
+                                        onSeekTo(target)
+                                        seekFeedbackForward = isRight
+                                        seekFeedbackLabel = if (isRight) "+10s" else "-10s"
+                                    }
+                                },
+                                onLongPress = { onAddMoment() },
+                            )
+                        },
+                )
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = seekFeedbackLabel != null,
+                    enter = fadeIn(),
+                    exit = fadeOut(),
+                    modifier = Modifier.align(Alignment.Center),
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.65f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (seekFeedbackForward) Icons.Filled.FastForward else Icons.Filled.FastRewind,
+                                contentDescription = if (seekFeedbackForward) s.quickSeekForwardCd else s.quickSeekBackwardCd,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = seekFeedbackLabel.orEmpty(),
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = heartBurstVisible,
+                    enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(),
+                    exit = scaleOut() + fadeOut(),
+                    modifier = Modifier.align(Alignment.Center),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Favorite,
+                        contentDescription = s.likeSongCd,
+                        tint = Color(0xFFFF4D6D),
+                        modifier = Modifier.size(72.dp),
+                    )
+                }
+                // Subtle top scrim so "Sedang diputar" header stays crisp over bright cover tops
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(120.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent),
+                            ),
+                        ),
+                )
+            }
+        }
 
         if (nowPlayingConfig.bottomBlurEnabled && (!isFullBleed || isLandscape)) {
             BottomFrostedBlurOverlay(
@@ -447,6 +526,7 @@ fun NowPlayingScreen(
                     onOpenDrivingMode = onOpenDrivingMode,
                     onToggleAbLoop = onToggleAbLoop,
                     onOpenLockScreenMode = onOpenLockScreenMode,
+                    onOpenLyricVideoStudio = onOpenLyricVideoStudio,
                 )
                 LandscapeNowPlayingBody(
                     track = track,
@@ -454,6 +534,8 @@ fun NowPlayingScreen(
                     lyricsState = lyricsState,
                     nowPlayingConfig = nowPlayingConfig,
                     spectrumBands = spectrumBands,
+                    moments = moments,
+                    reactiveCoverGlow = reactiveCoverGlow,
                     fontFamily = resolvedFont.fontFamily,
                     fontWeight = resolvedFont.fontWeight,
                     isFavorite = isFavorite,
@@ -611,6 +693,8 @@ fun NowPlayingScreen(
                                     onPlayNext = onPlayNext,
                                     onShareLink = { shareTrack(context, track, s) },
                                     onOpenShareLyricCard = onOpenShareLyricCard,
+                                    onOpenShareSongCard = onOpenShareSongCard,
+                                    onOpenLyricVideoStudio = onOpenLyricVideoStudio,
                                     onViewArtist = onViewArtist,
                                     onViewAlbum = onViewAlbum,
                                     onOpenCustomizer = onOpenCustomizer,
@@ -646,6 +730,7 @@ fun NowPlayingScreen(
                             playbackPositionMs = playerState.positionMs,
                             lyricsSyncOffsetMs = nowPlayingConfig.lyricsSyncOffsetMs,
                             isPlaying = playerState.isPlaying,
+                            playbackSpeed = playerState.playbackSpeed,
                         )
                     }
 
@@ -679,6 +764,7 @@ fun NowPlayingScreen(
                         inkColor = inkColor,
                         onSeekTo = onSeekTo,
                         barHeight = 26.dp,
+                        moments = moments,
                     )
 
                     Row(
@@ -760,6 +846,14 @@ fun NowPlayingScreen(
                                         onOpenShareLyricCard()
                                     },
                                 )
+                                DropdownMenuItem(
+                                    text = { Text(s.videoStudioTitle) },
+                                    leadingIcon = { Icon(Icons.Filled.Videocam, contentDescription = null) },
+                                    onClick = {
+                                        shareMenuExpanded = false
+                                        onOpenLyricVideoStudio()
+                                    },
+                                )
                             }
                             DropdownMenuItem(
                                 text = { Text(s.shareSongLink) },
@@ -806,6 +900,7 @@ fun NowPlayingScreen(
                     onOpenDrivingMode = onOpenDrivingMode,
                     onToggleAbLoop = onToggleAbLoop,
                     onOpenLockScreenMode = onOpenLockScreenMode,
+                    onOpenLyricVideoStudio = onOpenLyricVideoStudio,
                 )
 
                 Column(
@@ -824,20 +919,26 @@ fun NowPlayingScreen(
                         .fillMaxWidth(0.84f)
                         .aspectRatio(1f)
                     Box(
-                        modifier = artworkBoxModifier.pointerInput(track.id, playerState.positionMs, playerState.durationMs) {
+                        modifier = artworkBoxModifier.pointerInput(track.id, playerState.positionMs, playerState.durationMs, isFavorite) {
                             detectTapGestures(
                                 onDoubleTap = { offset ->
-                                    val dur = playerState.durationMs.coerceAtLeast(1L)
-                                    val cur = playerState.positionMs.coerceIn(0L, dur)
-                                    val isRight = offset.x > size.width * 0.5f
-                                    val target = if (isRight) {
-                                        (cur + 10_000L).coerceAtMost(dur)
+                                    val frac = offset.x / size.width.coerceAtLeast(1)
+                                    if (frac in 0.30f..0.70f) {
+                                        if (!isFavorite) onToggleFavorite(track)
+                                        heartBurstVisible = true
                                     } else {
-                                        (cur - 10_000L).coerceAtLeast(0L)
+                                        val dur = playerState.durationMs.coerceAtLeast(1L)
+                                        val cur = playerState.positionMs.coerceIn(0L, dur)
+                                        val isRight = frac > 0.70f
+                                        val target = if (isRight) {
+                                            (cur + 10_000L).coerceAtMost(dur)
+                                        } else {
+                                            (cur - 10_000L).coerceAtLeast(0L)
+                                        }
+                                        onSeekTo(target)
+                                        seekFeedbackForward = isRight
+                                        seekFeedbackLabel = if (isRight) "+10s" else "-10s"
                                     }
-                                    onSeekTo(target)
-                                    seekFeedbackForward = isRight
-                                    seekFeedbackLabel = if (isRight) "+10s" else "-10s"
                                 },
                                 onLongPress = { onAddMoment() },
                             )
@@ -849,6 +950,7 @@ fun NowPlayingScreen(
                                 track = track,
                                 isPlaying = playerState.isPlaying,
                                 accentColor = midColor,
+                                reactiveGlow = reactiveCoverGlow,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         } else {
@@ -856,6 +958,8 @@ fun NowPlayingScreen(
                                 track = track,
                                 cornerRadius = 26.dp,
                                 iconSize = 80.dp,
+                                accentColor = midColor,
+                                reactiveGlow = reactiveCoverGlow,
                                 modifier = Modifier.fillMaxSize(),
                             )
                         }
@@ -882,6 +986,18 @@ fun NowPlayingScreen(
                                     Text(seekFeedbackLabel.orEmpty(), color = Color.White, fontWeight = FontWeight.Bold)
                                 }
                             }
+                        }
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = heartBurstVisible,
+                            enter = scaleIn(spring(dampingRatio = Spring.DampingRatioMediumBouncy)) + fadeIn(),
+                            exit = scaleOut() + fadeOut(),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Favorite,
+                                contentDescription = s.likeSongCd,
+                                tint = Color(0xFFFF4D6D),
+                                modifier = Modifier.size(68.dp),
+                            )
                         }
                     }
 
@@ -943,6 +1059,7 @@ fun NowPlayingScreen(
                                 playbackPositionMs = playerState.positionMs,
                                 lyricsSyncOffsetMs = nowPlayingConfig.lyricsSyncOffsetMs,
                                 isPlaying = playerState.isPlaying,
+                                playbackSpeed = playerState.playbackSpeed,
                             )
                         }
 
@@ -974,6 +1091,7 @@ fun NowPlayingScreen(
                             spectrumBands = spectrumBands,
                             onSeekTo = onSeekTo,
                             barHeight = 28.dp,
+                            moments = moments,
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -1036,6 +1154,14 @@ fun NowPlayingScreen(
                                     onClick = {
                                         shareMenuExpanded = false
                                         onOpenShareLyricCard()
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(s.videoStudioTitle) },
+                                    leadingIcon = { Icon(Icons.Filled.Videocam, contentDescription = null) },
+                                    onClick = {
+                                        shareMenuExpanded = false
+                                        onOpenLyricVideoStudio()
                                     },
                                 )
                             }
@@ -1212,6 +1338,7 @@ private fun NowPlayingOptionsMenu(
     onOpenDrivingMode: () -> Unit,
     onToggleAbLoop: () -> Unit,
     onOpenLockScreenMode: () -> Unit,
+    onOpenLyricVideoStudio: () -> Unit = {},
 ) {
     val s = LocalAppStrings.current
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
@@ -1251,6 +1378,11 @@ private fun NowPlayingOptionsMenu(
             text = { Text(s.shareLyricCard) },
             leadingIcon = { Icon(Icons.Filled.Lyrics, contentDescription = null) },
             onClick = { onDismiss(); onOpenShareLyricCard() },
+        )
+        DropdownMenuItem(
+            text = { Text(s.videoStudioTitle) },
+            leadingIcon = { Icon(Icons.Filled.Videocam, contentDescription = null) },
+            onClick = { onDismiss(); onOpenLyricVideoStudio() },
         )
         DropdownMenuItem(
             text = { Text(s.audioEffectsTitle) },
@@ -1388,6 +1520,8 @@ private fun LandscapeNowPlayingBody(
     lyricsState: LyricsState,
     nowPlayingConfig: NowPlayingConfig,
     spectrumBands: List<Float>,
+    moments: List<SongMoment>,
+    reactiveCoverGlow: Float,
     fontFamily: FontFamily,
     fontWeight: FontWeight,
     isFavorite: Boolean,
@@ -1407,6 +1541,8 @@ private fun LandscapeNowPlayingBody(
             playerState = playerState,
             nowPlayingConfig = nowPlayingConfig,
             spectrumBands = spectrumBands,
+            moments = moments,
+            reactiveCoverGlow = reactiveCoverGlow,
             fontFamily = fontFamily,
             fontWeight = fontWeight,
             isFavorite = isFavorite,
@@ -1444,6 +1580,7 @@ private fun LandscapeNowPlayingBody(
                 playbackPositionMs = playerState.positionMs,
                 lyricsSyncOffsetMs = nowPlayingConfig.lyricsSyncOffsetMs,
                 isPlaying = playerState.isPlaying,
+                playbackSpeed = playerState.playbackSpeed,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -1470,6 +1607,8 @@ private fun LandscapeSongInfoPane(
     playerState: PlayerUiState,
     nowPlayingConfig: NowPlayingConfig,
     spectrumBands: List<Float>,
+    moments: List<SongMoment>,
+    reactiveCoverGlow: Float,
     fontFamily: FontFamily,
     fontWeight: FontWeight,
     isFavorite: Boolean,
@@ -1511,6 +1650,7 @@ private fun LandscapeSongInfoPane(
                             track = track,
                             isPlaying = playerState.isPlaying,
                             accentColor = Color(0xFFDCEBFF),
+                            reactiveGlow = reactiveCoverGlow,
                             modifier = Modifier
                                 .size(availableHeight.coerceIn(84.dp, 140.dp))
                                 .aspectRatio(1f),
@@ -1520,6 +1660,7 @@ private fun LandscapeSongInfoPane(
                             track = track,
                             cornerRadius = 18.dp,
                             iconSize = 40.dp,
+                            reactiveGlow = reactiveCoverGlow,
                             modifier = Modifier
                                 .size(availableHeight.coerceIn(84.dp, 140.dp))
                                 .aspectRatio(1f),
@@ -1565,6 +1706,7 @@ private fun LandscapeSongInfoPane(
                             track = track,
                             isPlaying = playerState.isPlaying,
                             accentColor = Color(0xFFDCEBFF),
+                            reactiveGlow = reactiveCoverGlow,
                             modifier = Modifier.size(coverSize),
                         )
                     } else {
@@ -1572,6 +1714,7 @@ private fun LandscapeSongInfoPane(
                             track = track,
                             cornerRadius = 22.dp,
                             iconSize = 52.dp,
+                            reactiveGlow = reactiveCoverGlow,
                             modifier = Modifier.size(coverSize),
                         )
                     }
@@ -1622,6 +1765,7 @@ private fun LandscapeSongInfoPane(
                 spectrumBands = spectrumBands,
                 onSeekTo = onSeekTo,
                 barHeight = 28.dp,
+                moments = moments,
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1660,19 +1804,27 @@ private fun TrackCoverCard(
     track: Track,
     cornerRadius: Dp,
     iconSize: Dp,
+    accentColor: Color = Color(0xFF8AB8FF),
+    reactiveGlow: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
+    val coverUrl = remember(track.thumbnailUrl) { highResArtworkUrl(track.thumbnailUrl, size = 1080) }
+    val glowAlpha = (0.16f + reactiveGlow * 0.48f).coerceIn(0.14f, 0.70f)
     Box(
         modifier = modifier
-            .shadow(22.dp, RoundedCornerShape(cornerRadius))
+            .shadow(22.dp, RoundedCornerShape(cornerRadius), spotColor = accentColor.copy(alpha = glowAlpha))
             .clip(RoundedCornerShape(cornerRadius))
             .background(Color.White.copy(alpha = 0.08f))
-            .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(cornerRadius)),
+            .border(
+                width = (1f + reactiveGlow * 1.4f).dp,
+                color = if (reactiveGlow > 0.12f) accentColor.copy(alpha = glowAlpha) else Color.White.copy(alpha = 0.16f),
+                shape = RoundedCornerShape(cornerRadius),
+            ),
         contentAlignment = Alignment.Center,
     ) {
-        if (track.thumbnailUrl.isNotBlank()) {
+        if (coverUrl.isNotBlank()) {
             AsyncImage(
-                model = track.thumbnailUrl,
+                model = coverUrl,
                 contentDescription = track.title,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
@@ -1693,8 +1845,10 @@ private fun VinylDiscCoverArt(
     track: Track,
     isPlaying: Boolean,
     accentColor: Color,
+    reactiveGlow: Float = 0f,
     modifier: Modifier = Modifier,
 ) {
+    val coverUrl = remember(track.thumbnailUrl) { highResArtworkUrl(track.thumbnailUrl, size = 1080) }
     var rotationDeg by remember(track.id) { mutableFloatStateOf(0f) }
     LaunchedEffect(isPlaying, track.id) {
         if (!isPlaying) return@LaunchedEffect
@@ -1724,7 +1878,7 @@ private fun VinylDiscCoverArt(
             modifier = Modifier
                 .fillMaxSize(0.92f)
                 .graphicsLayer { rotationZ = rotationDeg }
-                .shadow(24.dp, CircleShape)
+                .shadow(24.dp, CircleShape, spotColor = accentColor.copy(alpha = (0.25f + reactiveGlow * 0.5f).coerceIn(0f, 0.85f)))
                 .clip(CircleShape)
                 .background(
                     Brush.radialGradient(
@@ -1736,13 +1890,16 @@ private fun VinylDiscCoverArt(
                         ),
                     ),
                 )
-                .border(1.5.dp, Color(0xFFDCEBFF).copy(alpha = 0.25f), CircleShape),
+                .border(
+                    width = (1.5f + reactiveGlow * 1.6f).dp,
+                    color = accentColor.copy(alpha = (0.25f + reactiveGlow * 0.55f).coerceIn(0.25f, 0.85f)),
+                    shape = CircleShape,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val rMax = size.minDimension / 2f
                 val center = Offset(size.width / 2f, size.height / 2f)
-                // Grooves
                 for (step in 1..14) {
                     val r = rMax * (0.42f + step * 0.039f)
                     drawCircle(
@@ -1752,7 +1909,6 @@ private fun VinylDiscCoverArt(
                         style = Stroke(width = 1.dp.toPx()),
                     )
                 }
-                // Platinum specular sweep
                 drawArc(
                     brush = Brush.sweepGradient(
                         0.0f to Color.Transparent,
@@ -1768,7 +1924,6 @@ private fun VinylDiscCoverArt(
                     style = Stroke(width = rMax * 0.45f),
                 )
             }
-            // Center label artwork
             Box(
                 modifier = Modifier
                     .fillMaxSize(0.46f)
@@ -1777,9 +1932,9 @@ private fun VinylDiscCoverArt(
                     .background(Color(0xFF161B26)),
                 contentAlignment = Alignment.Center,
             ) {
-                if (track.thumbnailUrl.isNotBlank()) {
+                if (coverUrl.isNotBlank()) {
                     AsyncImage(
-                        model = track.thumbnailUrl,
+                        model = coverUrl,
                         contentDescription = track.title,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize(),
@@ -1792,7 +1947,6 @@ private fun VinylDiscCoverArt(
                         modifier = Modifier.size(34.dp),
                     )
                 }
-                // Spindle hole
                 Box(
                     modifier = Modifier
                         .size(14.dp)
@@ -1832,6 +1986,24 @@ private fun VinylDiscCoverArt(
                 radius = 6.dp.toPx(),
                 center = pivot,
             )
+        }
+    }
+}
+
+@Suppress("DEPRECATION")
+private fun triggerBassHapticPulse(context: Context, intensity: Float) {
+    runCatching {
+        val amp = (intensity * 115f).toInt().coerceIn(28, 125)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+            vm?.defaultVibrator?.vibrate(VibrationEffect.createOneShot(14L, amp))
+        } else {
+            val vib = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vib.vibrate(VibrationEffect.createOneShot(14L, amp))
+            } else {
+                vib.vibrate(14L)
+            }
         }
     }
 }

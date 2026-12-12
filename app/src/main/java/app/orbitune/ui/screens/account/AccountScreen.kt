@@ -19,11 +19,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.Equalizer
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Logout
+import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material3.Button
@@ -74,6 +76,8 @@ fun AccountScreen(
     onOpenEqualizer: () -> Unit,
     onOpenSleepTimer: () -> Unit,
     onOpenAmbientMixer: () -> Unit = {},
+    onOpenMusicQuiz: () -> Unit = {},
+    onOpenWakeAlarm: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalOrbiTuneColors.current
@@ -248,6 +252,24 @@ fun AccountScreen(
                     subtitle = if (sleepTimerState.isActive) s.timerActiveShort else null,
                     testTag = "account_sleep_timer_button",
                     onClick = onOpenSleepTimer,
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(start = 64.dp))
+                SettingsCategoryRow(
+                    icon = Icons.Filled.Quiz,
+                    iconTint = Color(0xFFFF375F),
+                    title = s.musicQuizTitle,
+                    subtitle = s.musicQuizDesc,
+                    testTag = "account_music_quiz_button",
+                    onClick = onOpenMusicQuiz,
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(start = 64.dp))
+                SettingsCategoryRow(
+                    icon = Icons.Filled.Alarm,
+                    iconTint = Color(0xFFFF9F0A),
+                    title = s.wakeAlarmTitle,
+                    subtitle = s.wakeAlarmDesc,
+                    testTag = "account_wake_alarm_button",
+                    onClick = onOpenWakeAlarm,
                 )
             }
         }

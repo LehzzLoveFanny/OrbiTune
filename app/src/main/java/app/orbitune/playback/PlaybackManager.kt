@@ -91,6 +91,8 @@ data class PlayerUiState(
     val vocalReducerEnabled: Boolean = false,
     val shakeToSkipEnabled: Boolean = false,
     val volumeKeySkipEnabled: Boolean = false,
+    val skipSilenceEnabled: Boolean = false,
+    val loudnessLimiterEnabled: Boolean = false,
 )
 
 class PlaybackManager(
@@ -229,6 +231,7 @@ class PlaybackManager(
             prefs.audioPlaybackConfig.collectLatest { cfg ->
                 latestAudioConfig = cfg
                 audioEffects?.setNormalizationEnabled(cfg.volumeNormalization)
+                audioEffects?.setLoudnessLimiterEnabled(cfg.loudnessLimiterEnabled)
                 audioEffects?.setReverbEnabled(cfg.reverbEnabled)
                 spectrumProcessor.spatial8dEnabled = cfg.spatial8dEnabled
                 spectrumProcessor.vocalReducerEnabled = cfg.vocalReducerEnabled
@@ -246,6 +249,8 @@ class PlaybackManager(
                         vocalReducerEnabled = cfg.vocalReducerEnabled,
                         shakeToSkipEnabled = cfg.shakeToSkipEnabled,
                         volumeKeySkipEnabled = cfg.volumeKeySkipEnabled,
+                        skipSilenceEnabled = cfg.skipSilenceEnabled,
+                        loudnessLimiterEnabled = cfg.loudnessLimiterEnabled,
                     )
                 }
                 if (cfg.crossfadeSec == 0 && !_sleepTimerState.value.isActive) {
@@ -812,6 +817,35 @@ class PlaybackManager(
         }
     }
 
+    fun reorderQueueByVibeMatch() {
+        upcomingShuffleIndex = null
+        _playerState.update { st ->
+            if (st.queue.size <= 2 || st.currentIndex !in st.queue.indices) return@update st
+            val head = st.queue.take(st.currentIndex + 1)
+            val upcoming = st.queue.drop(st.currentIndex + 1)
+            if (upcoming.size <= 1) return@update st
+            val matched = computeVibeMatchedUpcoming(st.currentTrack, upcoming)
+            st.copy(queue = head + matched)
+        }
+    }
+
+    fun clearPlayedFromQueue() {
+        upcomingShuffleIndex = null
+        _playerState.update { st ->
+            if (st.currentIndex <= 0 || st.currentIndex !in st.queue.indices) return@update st
+            val trimmed = st.queue.drop(st.currentIndex)
+            st.copy(queue = trimmed, currentIndex = 0)
+        }
+    }
+
+    fun getLocalPlayablePathForTrack(track: Track?): String? {
+        if (track == null) return null
+        if (track.isLocal && !track.localUri.isNullOrBlank()) {
+            return track.localUri
+        }
+        return musicDownloader.downloadedFile(track.id)?.takeIf { it.exists() }?.absolutePath
+    }
+
     fun togglePlayPause() {
         val mc = mediaController ?: run {
             connectController()
@@ -1073,6 +1107,68 @@ class PlaybackManager(
             prefs.updateAudioPlaybackConfig(
                 latestAudioConfig.copy(volumeKeySkipEnabled = enabled),
             )
+        }
+    }
+
+    fun setSkipSilenceEnabled(enabled: Boolean) {
+        scope.launch {
+            prefs.updateAudioPlaybackConfig(
+                latestAudioConfig.copy(skipSilenceEnabled = enabled),
+            )
+        }
+    }
+
+    fun setLoudnessLimiterEnabled(enabled: Boolean) {
+        scope.launch {
+            prefs.updateAudioPlaybackConfig(
+                latestAudioConfig.copy(loudnessLimiterEnabled = enabled),
+            )
+        }
+    }
+
+    fun startGentleWakePlayback(fadeInSec: Int = 30) {
+        scope.launch {
+            if (_playerState.value.currentTrack == null) {
+                val favs = libraryRepository.favorites.first()
+                val hist = libraryRepository.history.first()
+                val seed = (favs + hist).distinctBy { it.id }
+                if (seed.isEmpty()) return@launch
+                playQueue(seed, startIndex = 0)
+            } else {
+                val mc = mediaController
+                if (mc == null) {
+                    connectController()
+                    pendingTrackAfterConnect = _playerState.value.currentTrack
+                } else if (!mc.isPlaying) {
+                    if (mc.playbackState == Player.STATE_IDLE || mc.mediaItemCount == 0) {
+                        _playerState.value.currentTrack?.let { loadAndPlayTrack(it) }
+                    } else {
+                        mc.play()
+                    }
+                }
+            }
+            var waitAttempts = 0
+            while (mediaController == null && waitAttempts < 25) {
+                delay(120L)
+                waitAttempts++
+            }
+            val mc = mediaController ?: return@launch
+            fadeInJob?.cancel()
+            val totalMs = (fadeInSec.coerceIn(5, 90) * 1000L)
+            fadeInJob = scope.launch {
+                val steps = 30
+                val stepDelay = (totalMs / steps).coerceAtLeast(100L)
+                mc.volume = 0.05f
+                if (!mc.isPlaying && mc.mediaItemCount > 0) {
+                    mc.play()
+                }
+                for (i in 1..steps) {
+                    val v = (0.05f + 0.95f * (i.toFloat() / steps)).coerceIn(0.05f, 1f)
+                    mc.volume = v
+                    delay(stepDelay)
+                }
+                mc.volume = 1f
+            }
         }
     }
 
@@ -1660,6 +1756,44 @@ class PlaybackManager(
                 }
                 else -> null to null
             }
+        }
+
+        fun computeVibeMatchedUpcoming(seed: Track?, upcoming: List<Track>): List<Track> {
+            val deduped = upcoming.distinctBy { it.id }
+            if (deduped.size <= 1) return deduped
+            val pool = deduped.toMutableList()
+            val result = ArrayList<Track>(pool.size)
+            var prevArtist = seed?.artist?.trim().orEmpty().lowercase()
+            var prevDur = seed?.durationSec ?: (pool.first().durationSec)
+            val seedTokens = prevArtist.split(" ", ",", "&", "feat.", "ft.")
+                .map { it.trim() }
+                .filter { it.length >= 3 }
+                .toSet()
+
+            while (pool.isNotEmpty()) {
+                var bestIdx = 0
+                var bestScore = Int.MAX_VALUE
+                for (i in pool.indices) {
+                    val c = pool[i]
+                    val cArtist = c.artist.trim().lowercase()
+                    val sameAsPrev = prevArtist.isNotEmpty() && cArtist == prevArtist
+                    val artistPenalty = if (sameAsPrev) 50 else 0
+                    val durDiff = kotlin.math.abs((c.durationSec - prevDur))
+                    val durPenalty = (durDiff / 12).coerceAtMost(35)
+                    val matchesSeedVibe = seedTokens.any { tok -> cArtist.contains(tok) }
+                    val seedBonus = if (matchesSeedVibe && !sameAsPrev) -15 else 0
+                    val score = artistPenalty + durPenalty + seedBonus
+                    if (score < bestScore) {
+                        bestScore = score
+                        bestIdx = i
+                    }
+                }
+                val chosen = pool.removeAt(bestIdx)
+                result.add(chosen)
+                prevArtist = chosen.artist.trim().lowercase()
+                if (chosen.durationSec > 0) prevDur = chosen.durationSec
+            }
+            return result
         }
     }
 }

@@ -30,6 +30,7 @@ import app.orbitune.data.model.SeekBarStyle
 import app.orbitune.data.model.ThemeAccentMode
 import app.orbitune.data.model.TrackTagOverride
 import app.orbitune.data.model.UserAccountState
+import app.orbitune.data.model.WakeAlarmConfig
 import app.orbitune.i18n.AppLanguage
 import app.orbitune.overlay.IslandConfig
 import kotlinx.coroutines.flow.Flow
@@ -103,6 +104,11 @@ class OrbiTunePreferences(private val context: Context) {
         val PER_TRACK_LYRICS_OFFSET_JSON = stringPreferencesKey("per_track_lyrics_offset_json")
         val LAST_SESSION_SNAPSHOT_JSON = stringPreferencesKey("last_session_snapshot_json")
         val AMBIENT_SOUNDSCAPE_JSON = stringPreferencesKey("ambient_soundscape_json")
+        val NP_CUSTOM_WALLPAPER_URI = stringPreferencesKey("np_custom_wallpaper_uri")
+        val NP_HAPTIC_BASS_PULSE = booleanPreferencesKey("np_haptic_bass_pulse")
+        val AUDIO_SKIP_SILENCE = booleanPreferencesKey("audio_skip_silence")
+        val AUDIO_LOUDNESS_LIMITER = booleanPreferencesKey("audio_loudness_limiter")
+        val WAKE_ALARM_JSON = stringPreferencesKey("wake_alarm_json")
     }
 
     private val islandJson = Json {
@@ -155,7 +161,16 @@ class OrbiTunePreferences(private val context: Context) {
                 shakeToSkipEnabled = prefs[Keys.AUDIO_SHAKE_SKIP] ?: false,
                 volumeKeySkipEnabled = prefs[Keys.AUDIO_VOLUME_SKIP] ?: false,
                 autoEqProfileEnabled = prefs[Keys.AUDIO_AUTO_EQ_PROFILE] ?: true,
+                skipSilenceEnabled = prefs[Keys.AUDIO_SKIP_SILENCE] ?: false,
+                loudnessLimiterEnabled = prefs[Keys.AUDIO_LOUDNESS_LIMITER] ?: false,
             )
+        }
+
+    val wakeAlarmConfig: Flow<WakeAlarmConfig> =
+        context.dataStore.data.map { prefs ->
+            val raw = prefs[Keys.WAKE_ALARM_JSON].orEmpty()
+            if (raw.isBlank()) WakeAlarmConfig()
+            else runCatching { islandJson.decodeFromString<WakeAlarmConfig>(raw) }.getOrDefault(WakeAlarmConfig())
         }
 
     val trackTagOverrides: Flow<Map<String, TrackTagOverride>> =
@@ -289,6 +304,8 @@ class OrbiTunePreferences(private val context: Context) {
                         prefs[Keys.NP_THEME_ACCENT_MODE] ?: ThemeAccentMode.DYNAMIC_COVER.name,
                     )
                 }.getOrDefault(ThemeAccentMode.DYNAMIC_COVER),
+                customWallpaperUri = prefs[Keys.NP_CUSTOM_WALLPAPER_URI]?.takeIf { it.isNotBlank() },
+                hapticBassPulseEnabled = prefs[Keys.NP_HAPTIC_BASS_PULSE] ?: false,
             )
         }
 
@@ -324,6 +341,20 @@ class OrbiTunePreferences(private val context: Context) {
             it[Keys.AUDIO_SHAKE_SKIP] = config.shakeToSkipEnabled
             it[Keys.AUDIO_VOLUME_SKIP] = config.volumeKeySkipEnabled
             it[Keys.AUDIO_AUTO_EQ_PROFILE] = config.autoEqProfileEnabled
+            it[Keys.AUDIO_SKIP_SILENCE] = config.skipSilenceEnabled
+            it[Keys.AUDIO_LOUDNESS_LIMITER] = config.loudnessLimiterEnabled
+        }
+    }
+
+    suspend fun saveWakeAlarmConfig(config: WakeAlarmConfig) {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.WAKE_ALARM_JSON] = islandJson.encodeToString(
+                config.copy(
+                    hour = config.hour.coerceIn(0, 23),
+                    minute = config.minute.coerceIn(0, 59),
+                    fadeInSec = config.fadeInSec.coerceIn(5, 60),
+                ),
+            )
         }
     }
 
@@ -503,6 +534,12 @@ class OrbiTunePreferences(private val context: Context) {
             it[Keys.NP_AMBIENT_MOTION] = config.ambientMotionEnabled
             it[Keys.NP_VISUALIZER_BACKDROP] = config.visualizerBackdropEnabled
             it[Keys.NP_THEME_ACCENT_MODE] = config.themeAccentMode.name
+            if (!config.customWallpaperUri.isNullOrBlank()) {
+                it[Keys.NP_CUSTOM_WALLPAPER_URI] = config.customWallpaperUri
+            } else {
+                it.remove(Keys.NP_CUSTOM_WALLPAPER_URI)
+            }
+            it[Keys.NP_HAPTIC_BASS_PULSE] = config.hapticBassPulseEnabled
         }
     }
 

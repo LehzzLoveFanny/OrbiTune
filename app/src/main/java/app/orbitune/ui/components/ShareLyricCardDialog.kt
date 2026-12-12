@@ -69,6 +69,7 @@ import androidx.core.graphics.ColorUtils
 import app.orbitune.data.model.LyricLineUi
 import app.orbitune.data.model.LyricsState
 import app.orbitune.data.model.Track
+import app.orbitune.data.model.highResArtworkUrl
 import app.orbitune.i18n.AppStrings
 import app.orbitune.i18n.LocalAppStrings
 import app.orbitune.i18n.formatLocalized
@@ -177,6 +178,7 @@ fun ShareLyricCardDialog(
     playbackPositionMs: Long = 164_000L,
     playbackDurationMs: Long = 307_000L,
     initialMode: ShareStudioMode = ShareStudioMode.SONG_CARD_IPHONE,
+    initialSelectedIndices: List<Int> = emptyList(),
 ) {
     val s = LocalAppStrings.current
     val context = LocalContext.current
@@ -198,9 +200,19 @@ fun ShareLyricCardDialog(
         val exact = activeOriginalLine?.let { lines.indexOf(it) } ?: -1
         if (exact in lines.indices) exact else 0
     }
-    val selectedIndices = remember(track.id, lines.size) {
+    val selectedIndices = remember(track.id, lines.size, initialSelectedIndices) {
         mutableStateListOf<Int>().apply {
-            if (lines.isNotEmpty()) {
+            val mapped = initialSelectedIndices
+                .mapNotNull { origIdx ->
+                    val target = lyricsState.lines.getOrNull(origIdx)
+                    val filteredIdx = target?.let { lines.indexOf(it) } ?: -1
+                    filteredIdx.takeIf { it in lines.indices }
+                }
+                .distinct()
+                .take(4)
+            if (mapped.isNotEmpty()) {
+                addAll(mapped)
+            } else if (lines.isNotEmpty()) {
                 add(initialIdx)
                 if (initialIdx + 1 in lines.indices) add(initialIdx + 1)
             }
@@ -793,10 +805,11 @@ private suspend fun exportAndShareLyricCard(
 
 suspend fun loadBitmapForCard(context: Context, url: String): Bitmap? {
     if (url.isBlank()) return null
+    val resolvedUrl = highResArtworkUrl(url, size = 1080)
     return runCatching {
         val loader = ImageLoader(context)
         val req = ImageRequest.Builder(context)
-            .data(url)
+            .data(resolvedUrl)
             .allowHardware(false)
             .build()
         val res = loader.execute(req) as? SuccessResult ?: return null

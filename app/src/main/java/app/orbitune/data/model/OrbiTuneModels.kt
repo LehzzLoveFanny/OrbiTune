@@ -26,6 +26,29 @@ data class Track(
         get() = if (isLocal) title else "https://music.youtube.com/watch?v=$id"
 }
 
+private val GOOGLE_THUMB_RESIZE_REGEX = Regex("""=w\d+-h\d+[^\s"'&]*""")
+private val GOOGLE_THUMB_S_REGEX = Regex("""=s\d+(-c)?[^\s"'&]*""")
+
+fun highResArtworkUrl(raw: String, size: Int = 1080): String {
+    val trimmed = raw.trim()
+    if (trimmed.isBlank()) return trimmed
+    val target = "=w$size-h$size-l90-rj"
+    return when {
+        trimmed.contains("googleusercontent.com") || trimmed.contains("yt3.ggpht.com") -> {
+            when {
+                GOOGLE_THUMB_RESIZE_REGEX.containsMatchIn(trimmed) ->
+                    trimmed.replace(GOOGLE_THUMB_RESIZE_REGEX, target)
+                GOOGLE_THUMB_S_REGEX.containsMatchIn(trimmed) ->
+                    trimmed.replace(GOOGLE_THUMB_S_REGEX, target)
+                else -> trimmed
+            }
+        }
+        trimmed.contains("i.ytimg.com/vi/") && trimmed.endsWith("/hqdefault.jpg") ->
+            trimmed.replace("/hqdefault.jpg", "/sddefault.jpg")
+        else -> trimmed
+    }
+}
+
 fun SongItem.toTrack(): Track =
     Track(
         id = id,
@@ -231,6 +254,8 @@ data class NowPlayingConfig(
     val ambientMotionEnabled: Boolean = true,
     val visualizerBackdropEnabled: Boolean = true,
     val themeAccentMode: ThemeAccentMode = ThemeAccentMode.DYNAMIC_COVER,
+    val customWallpaperUri: String? = null,
+    val hapticBassPulseEnabled: Boolean = false,
 )
 
 @Serializable
@@ -249,6 +274,16 @@ data class AudioPlaybackConfig(
     val shakeToSkipEnabled: Boolean = false,
     val volumeKeySkipEnabled: Boolean = false,
     val autoEqProfileEnabled: Boolean = true,
+    val skipSilenceEnabled: Boolean = false,
+    val loudnessLimiterEnabled: Boolean = false,
+)
+
+@Serializable
+data class WakeAlarmConfig(
+    val enabled: Boolean = false,
+    val hour: Int = 7,
+    val minute: Int = 0,
+    val fadeInSec: Int = 30,
 )
 
 data class HomeShelf(

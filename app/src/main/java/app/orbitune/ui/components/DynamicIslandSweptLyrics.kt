@@ -9,29 +9,28 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import app.orbitune.data.model.LyricLineUi
 import app.orbitune.lyrics.OrbiTuneLyricsParser
-import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * Renders a lyric line using the exact pixel-by-pixel horizontal gradient sweep animation
- * used by the OrbiTune Dynamic Island (`sweptText`), across every wrapped visual line.
- * Works identically for both word-timed lyrics and standard line-timed LRC tracks.
+ * Renders a lyric line using the smooth 60/120Hz OrbiTune clock, allocation-free `DstOut`
+ * soft karaoke edge sweep (`SweepPainter`), RTL/Indic word transitions, and expressive
+ * hyphenated held-syllable per-letter animations.
  */
 @Composable
 fun SweptDynamicLyricText(
@@ -47,34 +46,36 @@ fun SweptDynamicLyricText(
     maxLines: Int = Int.MAX_VALUE,
     overflow: TextOverflow = TextOverflow.Clip,
     featherDp: Float = 14f,
+    playbackSpeed: Float = 1.0f,
 ) {
     val textMeasurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val featherPx = with(density) { featherDp.dp.toPx() }
-    val rtl = remember(line.text) { isRtlText(line.text) }
+    val edgePx = with(density) { featherDp.dp.toPx() }
+    val wordOffsetPx = with(density) { 7.dp.toPx() }
+    val sweepPainter = remember { OrbiTuneSweepPainter(edgePx) }
+    sweepPainter.updateEdgePx(edgePx)
 
-    // Smooth per-frame interpolation between player position ticks so sweep glides at display Hz
+    val rtl = remember(line.text) { isRtlText(line.text) }
+    val letterPlan = remember(line.text, line.startMs, line.endMs, line.words) {
+        buildOrbiTuneLetterPlan(line, line.endMs)
+    }
+
+    val latestReportedPos by rememberUpdatedState(adjustedPosMs)
+    val latestSpeed by rememberUpdatedState(playbackSpeed.coerceIn(0.5f, 2.0f))
+
     var framePosMs by remember(line.startMs, isActive) { mutableLongStateOf(adjustedPosMs) }
-    LaunchedEffect(adjustedPosMs, isActive, isPlaying, line.startMs) {
-        framePosMs = adjustedPosMs
+    LaunchedEffect(isActive, isPlaying, line.startMs) {
+        framePosMs = latestReportedPos
         if (!isActive || !isPlaying) return@LaunchedEffect
-        val basePos = adjustedPosMs
-        val startNanos = withFrameNanos { it }
+        val clock = OrbiTuneLyricsClock()
         while (true) {
-            val nowNanos = withFrameNanos { it }
-            val deltaMs = ((nowNanos - startNanos) / 1_000_000L).coerceIn(0L, 400L)
-            framePosMs = basePos + deltaMs
+            withFrameNanos { now ->
+                framePosMs = clock.update(now, latestReportedPos, true, latestSpeed)
+            }
         }
     }
 
     val effectivePosMs = if (isActive && isPlaying) framePosMs else adjustedPosMs
-    val filledChars = remember(line, isActive, effectivePosMs) {
-        if (!isActive || line.text.isEmpty()) {
-            0f
-        } else {
-            computeLineFilledChars(line, effectivePosMs)
-        }
-    }
 
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val maxWidthPx = with(density) { maxWidth.toPx().roundToInt().coerceAtLeast(1) }
@@ -94,76 +95,61 @@ fun SweptDynamicLyricText(
                 .fillMaxWidth()
                 .height(heightDp),
         ) {
-            if (!isActive) {
-                drawText(
-                    textLayoutResult = layoutResult,
-                    color = mutedInk,
-                )
+            if (!isActive || line.text.isEmpty()) {
+                drawText(textLayoutResult = layoutResult, color = mutedInk)
                 return@Canvas
             }
 
-            val vPad = 8.dp.toPx()
-            val totalLines = layoutResult.lineCount
-            for (lineIdx in 0 until totalLines) {
-                val lineStart = layoutResult.getLineStart(lineIdx)
-                val lineEnd = layoutResult.getLineEnd(lineIdx, visibleEnd = true)
-                val top = (layoutResult.getLineTop(lineIdx) - if (lineIdx == 0) vPad else 1f)
-                    .coerceAtLeast(-vPad)
-                val bottom = (layoutResult.getLineBottom(lineIdx) + if (lineIdx == totalLines - 1) vPad else 1f)
-                    .coerceAtMost(size.height + vPad)
-
-                val lineBrush: Brush = when {
-                    lineEnd <= lineStart || filledChars >= lineEnd.toFloat() -> {
-                        Brush.horizontalGradient(listOf(primaryInk, primaryInk))
-                    }
-                    filledChars <= lineStart.toFloat() -> {
-                        Brush.horizontalGradient(listOf(mutedInk, mutedInk))
-                    }
-                    else -> {
-                        val charIdx = filledChars.toInt().coerceIn(lineStart, (lineEnd - 1).coerceAtLeast(lineStart))
-                        val frac = (filledChars - charIdx).coerceIn(0f, 1f)
-                        val x0 = layoutResult.getHorizontalPosition(charIdx, usePrimaryDirection = true)
-                        val x1 = if (charIdx + 1 <= lineEnd) {
-                            layoutResult.getHorizontalPosition(charIdx + 1, usePrimaryDirection = true)
-                        } else {
-                            layoutResult.getLineRight(lineIdx)
-                        }
-                        val lineLeft = layoutResult.getLineLeft(lineIdx)
-                        val lineRight = layoutResult.getLineRight(lineIdx)
-                        val rawSweepX = x0 + (x1 - x0) * frac
-                        val clampedSweepX = rawSweepX.coerceIn(
-                            minOf(lineLeft, lineRight),
-                            maxOf(lineLeft, lineRight),
-                        )
-                        val edgeHalf = max(featherPx, 4f)
-                        val startX = clampedSweepX - edgeHalf
-                        val endX = clampedSweepX + edgeHalf
-                        if (rtl) {
-                            Brush.horizontalGradient(
-                                colors = listOf(mutedInk, primaryInk),
-                                startX = startX,
-                                endX = endX,
-                            )
-                        } else {
-                            Brush.horizontalGradient(
-                                colors = listOf(primaryInk, mutedInk),
-                                startX = startX,
-                                endX = endX,
-                            )
-                        }
-                    }
+            if (letterPlan != null) {
+                if (letterPlan.kind == OrbiTuneLetterKind.WORDS) {
+                    drawOrbiTuneWords(
+                        layout = layoutResult,
+                        plan = letterPlan,
+                        t = effectivePosMs,
+                        fullInk = primaryInk,
+                        dimInk = mutedInk,
+                    )
+                } else {
+                    drawOrbiTuneLetters(
+                        layout = layoutResult,
+                        plan = letterPlan,
+                        t = effectivePosMs,
+                        fullInk = primaryInk,
+                        dimInk = mutedInk,
+                        align = textStyle.textAlign ?: TextAlign.Start,
+                    )
                 }
+                return@Canvas
+            }
 
-                clipRect(
-                    left = -vPad,
-                    top = top,
-                    right = size.width + vPad,
-                    bottom = bottom,
-                ) {
-                    drawText(
-                        textLayoutResult = layoutResult,
-                        brush = lineBrush,
-                        shadow = if (filledChars > lineStart.toFloat()) activeShadow else null,
+            if (rtl) {
+                val filled = computeLineFilledChars(line, effectivePosMs)
+                with(sweepPainter) {
+                    drawSwept(
+                        layout = layoutResult,
+                        filled = filled,
+                        full = primaryInk,
+                        dim = mutedInk,
+                        shadow = activeShadow,
+                        hardEdge = featherDp <= 5f,
+                    )
+                }
+            } else {
+                val along = computeAlongPx(
+                    line = line,
+                    layout = layoutResult,
+                    lineEndMs = line.endMs,
+                    posMs = effectivePosMs,
+                    edgePx = edgePx,
+                    wordOffsetPx = wordOffsetPx,
+                )
+                with(sweepPainter) {
+                    drawAlong(
+                        layout = layoutResult,
+                        along = along,
+                        full = primaryInk,
+                        dim = mutedInk,
+                        shadow = activeShadow,
                     )
                 }
             }
@@ -193,17 +179,4 @@ internal fun computeLineFilledChars(line: LyricLineUi, posMs: Long): Float {
     if (countedLen <= 0) return 0f
     val scale = len.toFloat() / countedLen.toFloat()
     return (charAcc * scale).coerceIn(0f, len.toFloat())
-}
-
-private fun isRtlText(s: String): Boolean {
-    for (ch in s) {
-        val d = Character.getDirectionality(ch)
-        if (d == Character.DIRECTIONALITY_RIGHT_TO_LEFT ||
-            d == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC
-        ) {
-            return true
-        }
-        if (d == Character.DIRECTIONALITY_LEFT_TO_RIGHT) return false
-    }
-    return false
 }

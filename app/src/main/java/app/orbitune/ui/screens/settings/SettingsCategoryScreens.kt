@@ -68,6 +68,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -754,6 +755,8 @@ fun QualitySettingsScreen(
     onOpenSleepTimer: () -> Unit,
     onBack: () -> Unit,
     onOpenAudioEffects: () -> Unit = {},
+    onOpenBpmMetronome: () -> Unit = {},
+    onOpenWakeAlarm: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalOrbiTuneColors.current
@@ -881,6 +884,34 @@ fun QualitySettingsScreen(
                         }
                     },
                 )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(start = 60.dp))
+                LyricsSwitchRow(
+                    icon = Icons.Filled.Timer,
+                    iconTint = Color(0xFF0A84FF),
+                    title = s.skipSilenceTitle,
+                    subtitle = s.skipSilenceDesc,
+                    checked = audioPlaybackConfig.skipSilenceEnabled,
+                    testTag = "quality_skip_silence_switch",
+                    onCheckedChange = { enabled ->
+                        scope.launch {
+                            prefs.updateAudioPlaybackConfig(audioPlaybackConfig.copy(skipSilenceEnabled = enabled))
+                        }
+                    },
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(start = 60.dp))
+                LyricsSwitchRow(
+                    icon = Icons.Filled.VolumeUp,
+                    iconTint = Color(0xFFFF9F0A),
+                    title = s.loudnessLimiterTitle,
+                    subtitle = s.loudnessLimiterDesc,
+                    checked = audioPlaybackConfig.loudnessLimiterEnabled,
+                    testTag = "quality_loudness_limiter_switch",
+                    onCheckedChange = { enabled ->
+                        scope.launch {
+                            prefs.updateAudioPlaybackConfig(audioPlaybackConfig.copy(loudnessLimiterEnabled = enabled))
+                        }
+                    },
+                )
             }
         }
 
@@ -918,6 +949,24 @@ fun QualitySettingsScreen(
                     subtitle = if (sleepTimerState.isActive) s.timerActiveShort else null,
                     testTag = "settings_sleep_timer_button",
                     onClick = onOpenSleepTimer,
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(start = 64.dp))
+                SettingsCategoryRow(
+                    icon = Icons.Filled.GraphicEq,
+                    iconTint = Color(0xFF64D2FF),
+                    title = s.bpmMetronomeTitle,
+                    subtitle = s.bpmMetronomeDesc,
+                    testTag = "settings_bpm_metronome_button",
+                    onClick = onOpenBpmMetronome,
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(start = 64.dp))
+                SettingsCategoryRow(
+                    icon = Icons.Filled.Timer,
+                    iconTint = Color(0xFFFF9F0A),
+                    title = s.wakeAlarmTitle,
+                    subtitle = s.wakeAlarmDesc,
+                    testTag = "settings_wake_alarm_button",
+                    onClick = onOpenWakeAlarm,
                 )
             }
         }
@@ -1277,5 +1326,84 @@ fun BackupSettingsScreen(
                 }
             }
         }
+
+        item {
+            var cacheBytes by remember { mutableStateOf(0L) }
+            var cacheRefreshTick by remember { mutableStateOf(0) }
+            LaunchedEffect(cacheRefreshTick) {
+                cacheBytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    computeOrbiTuneTempCacheBytes(context)
+                }
+            }
+            val sizeLabel = remember(cacheBytes) {
+                android.text.format.Formatter.formatShortFileSize(context, cacheBytes)
+            }
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, colors.divider, RoundedCornerShape(24.dp)),
+                shape = RoundedCornerShape(24.dp),
+                color = colors.surface,
+            ) {
+                Column(modifier = Modifier.padding(18.dp)) {
+                    Text(
+                        text = s.cacheCleanerTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = formatLocalized(s.cacheCleanerSizeFmt, sizeLabel),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.accent,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = s.cacheCleanerDesc,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.textSecondary,
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    OutlinedButton(
+                        onClick = {
+                            scope.launch {
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                                    clearOrbiTuneTempCache(context)
+                                }
+                                cacheRefreshTick++
+                                Toast.makeText(context, s.cacheCleanerCleanedToast, Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("cache_cleaner_button"),
+                    ) {
+                        Icon(Icons.Filled.Clear, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(s.cacheCleanerCleanAction)
+                    }
+                }
+            }
+        }
     }
+}
+
+private fun folderSizeBytes(dir: java.io.File): Long {
+    if (!dir.exists()) return 0L
+    if (dir.isFile) return dir.length()
+    return dir.listFiles()?.sumOf { folderSizeBytes(it) } ?: 0L
+}
+
+private fun computeOrbiTuneTempCacheBytes(context: android.content.Context): Long {
+    val imgCache = java.io.File(context.cacheDir, "image_cache")
+    val sharedCards = java.io.File(context.cacheDir, "shared_cards")
+    return folderSizeBytes(imgCache) + folderSizeBytes(sharedCards)
+}
+
+private fun clearOrbiTuneTempCache(context: android.content.Context) {
+    runCatching { java.io.File(context.cacheDir, "image_cache").deleteRecursively() }
+    runCatching { java.io.File(context.cacheDir, "shared_cards").deleteRecursively() }
 }

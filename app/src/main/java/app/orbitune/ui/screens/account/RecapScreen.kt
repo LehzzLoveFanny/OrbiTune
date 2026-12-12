@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Badge
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
@@ -103,6 +104,7 @@ fun RecapScreen(
 
     var showResetConfirm by remember { mutableStateOf(false) }
     var isSharingCard by remember { mutableStateOf(false) }
+    var isSharingPassport by remember { mutableStateOf(false) }
 
     BackHandler(onBack = onBack)
 
@@ -211,6 +213,35 @@ fun RecapScreen(
                 ) {
                     Icon(Icons.Filled.DeleteSweep, contentDescription = s.recapResetStats, modifier = Modifier.size(18.dp))
                 }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            OutlinedButton(
+                onClick = {
+                    if (isSharingPassport) return@OutlinedButton
+                    isSharingPassport = true
+                    scope.launch {
+                        val ok = exportAndSharePassportCard(context, recap, s)
+                        isSharingPassport = false
+                        if (!ok) {
+                            Toast.makeText(context, s.cardExportFailed, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                },
+                enabled = !isSharingPassport,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("recap_passport_button"),
+            ) {
+                if (isSharingPassport) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Filled.Badge, contentDescription = null, modifier = Modifier.size(18.dp))
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(s.recapPassportAction)
             }
         }
 
@@ -705,3 +736,126 @@ private suspend fun exportAndShareRecapCard(
         )
     }.getOrDefault(false)
 }
+
+private suspend fun exportAndSharePassportCard(
+    context: Context,
+    recap: RecapUiState,
+    s: AppStrings,
+): Boolean = withContext(Dispatchers.IO) {
+    runCatching {
+        val topTrack = recap.topTracks.firstOrNull()
+        val coverBitmap = topTrack?.thumbnailUrl?.let { loadBitmapForCard(context, it) }
+
+        val w = 1080
+        val h = 1480
+        val pad = 76f
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                0f, 0f, w.toFloat(), h.toFloat(),
+                intArrayOf(0xFF0A0C12.toInt(), 0xFF1A1F2B.toInt(), 0xFF08090D.toInt()),
+                null,
+                Shader.TileMode.CLAMP,
+            )
+        }
+        canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), bgPaint)
+
+        // Metallic silver passport border frame
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 4f
+            color = 0x55D9E2EC
+        }
+        canvas.drawRoundRect(RectF(36f, 36f, w - 36f, h - 36f), 42f, 42f, borderPaint)
+
+        val stampPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFB8C4D4.toInt()
+            textSize = 26f
+            letterSpacing = 0.22f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        }
+        val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = 48f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+        val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFFA5B2C2.toInt()
+            textSize = 30f
+        }
+
+        canvas.drawText(s.recapPassportTitle, pad, pad + 34f, stampPaint)
+        canvas.drawText(s.recapPassportSubtitle, pad, pad + 92f, titlePaint)
+        canvas.drawText(
+            "${formatListeningDuration(recap.totalListeningMs, s)}  •  ${formatLocalized(s.recapStreakDaysFmt, recap.activeDaysStreak)}",
+            pad,
+            pad + 142f,
+            subPaint,
+        )
+
+        var y = pad + 204f
+        if (coverBitmap != null) {
+            val artSize = 300f
+            val artRect = RectF(pad, y, pad + artSize, y + artSize)
+            val save = canvas.save()
+            val clip = Path().apply { addRoundRect(artRect, 34f, 34f, Path.Direction.CW) }
+            canvas.clipPath(clip)
+            canvas.drawBitmap(coverBitmap, null, artRect, Paint(Paint.FILTER_BITMAP_FLAG))
+            canvas.restoreToCount(save)
+            canvas.drawRoundRect(artRect, 34f, 34f, borderPaint)
+
+            val metaX = pad + artSize + 38f
+            canvas.drawText("SIGNATURE TRACK", metaX, y + 70f, stampPaint)
+            canvas.drawText(topTrack.title.take(20), metaX, y + 132f, titlePaint)
+            canvas.drawText(topTrack.artist.take(24), metaX, y + 184f, subPaint)
+            canvas.drawText(formatLocalized(s.playsShortFmt, topTrack.playCount), metaX, y + 236f, stampPaint)
+            y += artSize + 72f
+        } else {
+            y += 28f
+        }
+
+        val itemPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.WHITE
+            textSize = 36f
+            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
+        }
+
+        if (recap.topArtists.isNotEmpty()) {
+            canvas.drawText("TOP ARTISTS", pad, y, stampPaint)
+            y += 48f
+            recap.topArtists.take(3).forEachIndexed { idx, art ->
+                canvas.drawText("0${idx + 1}  ${art.artist.take(28)}", pad, y, itemPaint)
+                y += 54f
+            }
+            y += 32f
+        }
+
+        if (recap.topTracks.isNotEmpty()) {
+            canvas.drawText("TOP ROTATION", pad, y, stampPaint)
+            y += 48f
+            recap.topTracks.take(3).forEachIndexed { idx, tr ->
+                canvas.drawText("0${idx + 1}  ${tr.title.take(28)} — ${tr.artist.take(18)}", pad, y, itemPaint)
+                y += 54f
+            }
+        }
+
+        // Bottom MRZ passport stripe
+        val mrzPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x88D9E2EC.toInt()
+            textSize = 24f
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.NORMAL)
+        }
+        canvas.drawText("ORB<<TUNE<<LISTENER<<PLAYS${recap.totalPlays}<<TRACKS${recap.uniqueTracks}<<<<", pad, h - 102f, mrzPaint)
+        canvas.drawText("ORBITUNE AUDIO PASSPORT // VERIFIED", pad, h - 66f, stampPaint)
+
+        shareBitmapAsPng(
+            context = context,
+            bitmap = bmp,
+            filePrefix = "orbitune_passport_${System.currentTimeMillis()}",
+            chooserTitle = s.recapPassportAction,
+        )
+    }.getOrDefault(false)
+}
+

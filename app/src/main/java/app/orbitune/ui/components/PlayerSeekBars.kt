@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.orbitune.data.model.SeekBarStyle
+import app.orbitune.data.model.SongMoment
 import app.orbitune.ui.theme.SilverBlueGlow
 import kotlin.math.abs
 import kotlin.math.sin
@@ -45,6 +46,7 @@ fun StyledPlayerSeekBar(
     inkColor: Color = Color.White,
     interactive: Boolean = true,
     barHeight: Dp = 32.dp,
+    moments: List<SongMoment> = emptyList(),
 ) {
     val safeDuration = durationMs.coerceAtLeast(1L)
     val baseFraction = (positionMs.coerceIn(0L, safeDuration).toFloat() / safeDuration.toFloat()).coerceIn(0f, 1f)
@@ -247,6 +249,24 @@ fun StyledPlayerSeekBar(
                             cornerRadius = CornerRadius(segH / 2f, segH / 2f),
                         )
                     }
+                }
+            }
+
+            if (moments.isNotEmpty() && safeDuration > 0L) {
+                moments.forEach { moment ->
+                    val frac = (moment.timestampMs.toFloat() / safeDuration.toFloat()).coerceIn(0.01f, 0.99f)
+                    val mx = w * frac
+                    val isNear = abs(frac - animatedFraction) < 0.025f
+                    drawCircle(
+                        color = accentColor.copy(alpha = if (isNear) 0.55f else 0.34f),
+                        radius = if (isNear) 7.dp.toPx() else 5.dp.toPx(),
+                        center = Offset(mx, cy),
+                    )
+                    drawCircle(
+                        color = Color(0xFFFFD166),
+                        radius = if (isNear) 3.4.dp.toPx() else 2.5.dp.toPx(),
+                        center = Offset(mx, cy),
+                    )
                 }
             }
         }

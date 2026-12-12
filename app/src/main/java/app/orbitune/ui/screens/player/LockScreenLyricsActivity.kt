@@ -308,6 +308,7 @@ private fun LockScreenLyricsContent(
                 playbackPositionMs = playerState.positionMs,
                 lyricsSyncOffsetMs = nowPlayingConfig.lyricsSyncOffsetMs,
                 isPlaying = playerState.isPlaying,
+                playbackSpeed = playerState.playbackSpeed,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),

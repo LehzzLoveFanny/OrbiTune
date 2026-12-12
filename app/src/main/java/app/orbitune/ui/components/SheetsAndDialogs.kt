@@ -55,14 +55,19 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bluetooth
+import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.material.icons.filled.Speaker
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import app.orbitune.data.model.AudioRouteType
 import app.orbitune.data.model.EqualizerState
 import app.orbitune.data.model.PlaylistUi
 import app.orbitune.data.model.SleepTimerState
 import app.orbitune.data.model.Track
+import app.orbitune.data.model.highResArtworkUrl
 import app.orbitune.i18n.LocalAppStrings
 import app.orbitune.i18n.formatLocalized
 import app.orbitune.ui.theme.LocalOrbiTuneColors
@@ -79,6 +84,8 @@ fun QueueBottomSheet(
     onDismiss: () -> Unit,
     smartAutoplayEnabled: Boolean = true,
     onToggleSmartAutoplay: ((Boolean) -> Unit)? = null,
+    onVibeMatchQueue: (() -> Unit)? = null,
+    onClearPlayedQueue: (() -> Unit)? = null,
 ) {
     val colors = LocalOrbiTuneColors.current
     val s = LocalAppStrings.current
@@ -115,6 +122,49 @@ fun QueueBottomSheet(
                     }
                 }
             }
+            if (onVibeMatchQueue != null || onClearPlayedQueue != null) {
+                val canVibeMatch = (queue.size - (currentIndex + 1)) >= 2
+                val canClearPlayed = currentIndex > 0
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (onVibeMatchQueue != null) {
+                        AssistChip(
+                            onClick = onVibeMatchQueue,
+                            enabled = canVibeMatch,
+                            leadingIcon = {
+                                Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                            },
+                            label = { Text(s.queueVibeMatch, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = colors.surfaceElevated,
+                                labelColor = colors.textPrimary,
+                                leadingIconContentColor = colors.accent,
+                            ),
+                            modifier = Modifier.testTag("queue_vibe_match_chip"),
+                        )
+                    }
+                    if (onClearPlayedQueue != null) {
+                        AssistChip(
+                            onClick = onClearPlayedQueue,
+                            enabled = canClearPlayed,
+                            leadingIcon = {
+                                Icon(Icons.Filled.CleaningServices, contentDescription = null, modifier = Modifier.size(16.dp))
+                            },
+                            label = { Text(s.queueClearPlayed, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            colors = AssistChipDefaults.assistChipColors(
+                                containerColor = colors.surfaceElevated,
+                                labelColor = colors.textPrimary,
+                                leadingIconContentColor = colors.accent,
+                            ),
+                            modifier = Modifier.testTag("queue_clear_played_chip"),
+                        )
+                    }
+                }
+            }
             LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(queue, key = { idx, t -> "q_${idx}_${t.id}" }) { idx, track ->
                     val isCurrent = idx == currentIndex
@@ -130,7 +180,7 @@ fun QueueBottomSheet(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             AsyncImage(
-                                model = track.thumbnailUrl,
+                                model = highResArtworkUrl(track.thumbnailUrl, size = 180),
                                 contentDescription = track.title,
                                 contentScale = ContentScale.Crop,
                                 modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)),

@@ -2,7 +2,10 @@ package app.orbitune.ui.components
 
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import java.io.File
+import java.io.FileOutputStream
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,6 +39,8 @@ import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -164,6 +169,25 @@ fun NowPlayingCustomizerSections(
     var activePopup by remember { mutableStateOf<CustomizerPopupKind?>(null) }
     var pendingFontTarget by remember { mutableStateOf<PlayerFontPreset?>(null) }
     var fontReloadVersion by remember { mutableIntStateOf(0) }
+
+    val wallpaperPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val dst = File(context.filesDir, "now_playing_wallpaper_${System.currentTimeMillis()}.jpg")
+            context.filesDir.listFiles { f -> f.name.startsWith("now_playing_wallpaper_") }
+                ?.forEach { it.delete() }
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(dst).use { output -> input.copyTo(output) }
+            } ?: error("Cannot read image")
+            dst.toURI().toString()
+        }.onSuccess { savedUri ->
+            scope.launch { prefs.updateNowPlayingConfig(config.copy(customWallpaperUri = savedUri)) }
+        }.onFailure {
+            Toast.makeText(context, s.customWallpaperFailedToast, Toast.LENGTH_SHORT).show()
+        }
+    }
 
     val fontPickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -354,6 +378,118 @@ fun NowPlayingCustomizerSections(
                 currentValue = s.lyricsSettingsDesc,
                 testTag = "customizer_open_lyrics_settings",
                 onClick = onOpenLyricsSettings,
+            )
+        }
+    }
+
+    // Custom Photo Wallpaper (Zero-Permission Photo Picker)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, colors.divider, RoundedCornerShape(18.dp)),
+        shape = RoundedCornerShape(18.dp),
+        color = colors.surfaceElevated,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Wallpaper, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = s.customWallpaperTitle,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textPrimary,
+                    )
+                    Text(
+                        text = s.customWallpaperDesc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedButton(
+                    onClick = {
+                        wallpaperPickerLauncher.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                        )
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("pick_custom_wallpaper_button"),
+                ) {
+                    Text(s.customWallpaperPickAction, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                if (!config.customWallpaperUri.isNullOrBlank()) {
+                    OutlinedButton(
+                        onClick = {
+                            context.filesDir.listFiles { f -> f.name.startsWith("now_playing_wallpaper_") }
+                                ?.forEach { it.delete() }
+                            scope.launch { prefs.updateNowPlayingConfig(config.copy(customWallpaperUri = null)) }
+                        },
+                        modifier = Modifier.testTag("clear_custom_wallpaper_button"),
+                    ) {
+                        Text(s.clear)
+                    }
+                }
+            }
+        }
+    }
+
+    // Haptic Bass Pulse
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, colors.divider, RoundedCornerShape(18.dp)),
+        shape = RoundedCornerShape(18.dp),
+        color = colors.surfaceElevated,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Vibration, contentDescription = null, tint = colors.accent, modifier = Modifier.size(20.dp))
+                Spacer(modifier = Modifier.width(12.dp))
+                Column {
+                    Text(
+                        text = s.hapticBassPulseTitle,
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.textPrimary,
+                    )
+                    Text(
+                        text = s.hapticBassPulseDesc,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Switch(
+                checked = config.hapticBassPulseEnabled,
+                onCheckedChange = { enabled ->
+                    scope.launch { prefs.updateNowPlayingConfig(config.copy(hapticBassPulseEnabled = enabled)) }
+                },
+                modifier = Modifier.testTag("haptic_bass_pulse_switch"),
             )
         }
     }
