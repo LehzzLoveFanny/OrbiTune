@@ -134,8 +134,8 @@ fun OrbiTuneLogoLoader(
 }
 
 /**
- * Full-screen in-app entry loading screen featuring a background-free, free-floating animated
- * OrbiTune orbital icon and adapting automatically to the user's selected Settings background theme.
+ * Minimal, background-free animated OrbiTune entry loading screen that adapts
+ * directly to the user's selected Settings theme background.
  */
 @Composable
 fun OrbiTuneEntryLoadingScreen(
@@ -148,7 +148,7 @@ fun OrbiTuneEntryLoadingScreen(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3600, easing = LinearEasing),
+            animation = tween(durationMillis = 3200, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "entry_orbit_phase",
@@ -157,28 +157,19 @@ fun OrbiTuneEntryLoadingScreen(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = LinearEasing),
+            animation = tween(durationMillis = 2800, easing = LinearEasing),
             repeatMode = RepeatMode.Restart,
         ),
         label = "entry_wing_rotation",
     )
-    val wingSpread by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
+    val breathe by transition.animateFloat(
+        initialValue = 0.94f,
+        targetValue = 1.06f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1350, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 1250, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse,
         ),
-        label = "entry_wing_spread",
-    )
-    val haloExpand by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1900, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "entry_halo_expand",
+        label = "entry_breathe",
     )
 
     val foregroundTint = colors.logoForeground
@@ -192,42 +183,21 @@ fun OrbiTuneEntryLoadingScreen(
             .testTag("orbitune_entry_loading_screen"),
         contentAlignment = Alignment.Center,
     ) {
-        // Subtle ambient aura tinted cleanly on top of the selected Settings background color
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val centerX = size.width / 2f + sin(orbitPhase) * size.minDimension * 0.04f
-            val centerY = size.height / 2f - 28.dp.toPx() + cos(orbitPhase * 2f) * size.minDimension * 0.03f
-            val glowRadius = size.minDimension * (0.34f + wingSpread * 0.06f)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        accentTint.copy(alpha = if (colors.isLight) 0.14f else 0.20f),
-                        colors.accentSoft.copy(alpha = if (colors.isLight) 0.06f else 0.09f),
-                        Color.Transparent,
-                    ),
-                    center = Offset(centerX, centerY),
-                    radius = glowRadius,
-                ),
-                radius = glowRadius,
-                center = Offset(centerX, centerY),
-            )
-        }
-
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            // Free-floating, background-free dual-crescent + center-orb OrbiTune icon
-            val driftX = sin(orbitPhase) * 18f
-            val driftY = cos(orbitPhase * 2f) * 10f
-            val tiltZ = sin(orbitPhase) * 7f
+            val driftX = sin(orbitPhase) * 10f
+            val driftY = cos(orbitPhase * 2f) * 7f
 
             Canvas(
                 modifier = Modifier
-                    .size(132.dp)
+                    .size(96.dp)
                     .graphicsLayer {
                         translationX = driftX
                         translationY = driftY
-                        rotationZ = tiltZ
+                        scaleX = breathe
+                        scaleY = breathe
                     }
                     .testTag("orbitune_entry_loading_icon"),
             ) {
@@ -235,34 +205,22 @@ fun OrbiTuneEntryLoadingScreen(
                 val cx = size.width / 2f
                 val cy = size.height / 2f
 
-                // Expanding orbital ripple ring
-                val ringRadius = s * (0.34f + haloExpand * 0.24f)
-                val ringAlpha = (1f - haloExpand) * (if (colors.isLight) 0.26f else 0.36f)
-                drawCircle(
-                    color = accentTint.copy(alpha = ringAlpha),
-                    radius = ringRadius,
-                    center = Offset(cx, cy),
-                    style = Stroke(width = 2.dp.toPx()),
-                )
-
-                val rOrb = s * (0.125f + wingSpread * 0.022f)
-                val rInner = s * 0.225f
-                val rOuter = s * 0.415f
-                val wingOffset = s * (0.014f + wingSpread * 0.036f)
+                val rOrb = s * 0.14f
+                val rInner = s * 0.24f
+                val rOuter = s * 0.45f
 
                 val primaryBrush = Brush.linearGradient(
                     colors = listOf(
                         foregroundTint,
-                        foregroundTint.copy(alpha = 0.88f),
-                        accentTint.copy(alpha = 0.82f),
+                        foregroundTint.copy(alpha = 0.90f),
+                        accentTint.copy(alpha = 0.80f),
                     ),
                     start = Offset(0f, 0f),
                     end = Offset(size.width, size.height),
                 )
 
-                // Independent breathing & orbiting crescent wings
                 rotate(degrees = wingRotation, pivot = Offset(cx, cy)) {
-                    val leftWing = buildCrescentWingPath(cx - wingOffset, cy - wingOffset * 0.35f, rInner, rOuter)
+                    val leftWing = buildCrescentWingPath(cx, cy, rInner, rOuter)
                     drawPath(path = leftWing, brush = primaryBrush)
 
                     rotate(degrees = 180f, pivot = Offset(cx, cy)) {
@@ -270,51 +228,26 @@ fun OrbiTuneEntryLoadingScreen(
                     }
                 }
 
-                // Counter-floating glowing center orb
-                val orbCx = cx + cos(orbitPhase * 2f) * s * 0.025f
-                val orbCy = cy + sin(orbitPhase * 3f) * s * 0.025f
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(
-                            foregroundTint,
-                            accentTint.copy(alpha = 0.90f),
-                        ),
-                        center = Offset(orbCx - rOrb * 0.25f, orbCy - rOrb * 0.25f),
-                        radius = rOrb * 1.4f,
+                        colors = listOf(foregroundTint, accentTint.copy(alpha = 0.85f)),
+                        center = Offset(cx - rOrb * 0.2f, cy - rOrb * 0.2f),
+                        radius = rOrb * 1.35f,
                     ),
                     radius = rOrb,
-                    center = Offset(orbCx, orbCy),
+                    center = Offset(cx, cy),
                 )
             }
 
-            Spacer(modifier = Modifier.height(22.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Text(
                 text = "OrbiTune",
-                style = MaterialTheme.typography.headlineSmall,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 0.8.sp,
+                letterSpacing = 0.6.sp,
                 color = colors.textPrimary,
             )
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Subtle wave-bounce loading dots
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                for (i in 0..2) {
-                    val wave = ((sin(orbitPhase * 2f - i * 0.95f) + 1f) * 0.5f).coerceIn(0f, 1f)
-                    Box(
-                        modifier = Modifier
-                            .size((6f + wave * 3f).dp)
-                            .graphicsLayer { translationY = -wave * 6f }
-                            .clip(CircleShape)
-                            .background(accentTint.copy(alpha = 0.38f + wave * 0.62f)),
-                    )
-                }
-            }
         }
     }
 }

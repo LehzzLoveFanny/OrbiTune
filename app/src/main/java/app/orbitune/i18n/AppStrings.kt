@@ -6,6 +6,8 @@ import app.orbitune.data.model.AppThemeMode
 import app.orbitune.data.model.AppearancePreset
 import app.orbitune.data.model.AudioQuality
 import app.orbitune.data.model.DynamicIslandStyle
+import app.orbitune.data.model.FloatingLyricsAlign
+import app.orbitune.data.model.FloatingLyricsBgStyle
 import app.orbitune.data.model.LandscapeLyricsSide
 import app.orbitune.data.model.LyricsRenderEngine
 import app.orbitune.data.model.NowPlayingCoverStyle
@@ -600,6 +602,54 @@ class AppStringsBuilder {
     var appIconCyberNeon: String = ""
     var appIconCyberNeonDesc: String = ""
 
+    var libTabArtists: String = ""
+    var followArtist: String = ""
+    var followingArtist: String = ""
+    var artistFollowedToast: String = ""
+    var artistUnfollowedToast: String = ""
+    var artistAboutTitle: String = ""
+    var artistMonthlyAudienceFallback: String = ""
+    var artistRadioAction: String = ""
+    var libArtistsEmpty: String = ""
+    var libArtistsCountFmt: String = ""
+    var releaseRadarTitle: String = ""
+    var topResultTitle: String = ""
+    var openAction: String = ""
+    var queuePeekTitle: String = ""
+    var queuePeekEmpty: String = ""
+    var autoPlayBluetoothTitle: String = ""
+    var autoPlayBluetoothDesc: String = ""
+    var floatingLyricsTitle: String = ""
+    var floatingLyricsDesc: String = ""
+    var floatingLyricsPermissionMissing: String = ""
+    var floatingLyricsGrantPermission: String = ""
+    var floatingLyricsEnable: String = ""
+    var floatingLyricsLockPosition: String = ""
+    var floatingLyricsLockDesc: String = ""
+    var floatingLyricsShowInsideApp: String = ""
+    var floatingLyricsShowInsideAppDesc: String = ""
+    var floatingLyricsBgStyleLabel: String = ""
+    var floatingLyricsBgDarkGlass: String = ""
+    var floatingLyricsBgLightGlass: String = ""
+    var floatingLyricsBgUltraClear: String = ""
+    var floatingLyricsBgAccentTint: String = ""
+    var floatingLyricsAlignLabel: String = ""
+    var floatingLyricsAlignLeft: String = ""
+    var floatingLyricsAlignCenter: String = ""
+    var floatingLyricsAlignRight: String = ""
+    var floatingLyricsFontScaleFmt: String = ""
+    var floatingLyricsOpacityFmt: String = ""
+    var floatingLyricsWidthFmt: String = ""
+    var floatingLyricsTextColorLabel: String = ""
+    var floatingLyricsAccentColorLabel: String = ""
+    var floatingLyricsShowNextLine: String = ""
+    var floatingLyricsShowTranslation: String = ""
+    var floatingLyricsShowRomanization: String = ""
+    var floatingLyricsResetPos: String = ""
+    var floatingLyricsPreviewLabel: String = ""
+    var floatingLyricsShortcutTitle: String = ""
+    var floatingLyricsShortcutDesc: String = ""
+
     fun build(): AppStrings = AppStrings(this)
 }
 
@@ -1189,6 +1239,54 @@ class AppStrings internal constructor(b: AppStringsBuilder) {
     val appIconCyberNeon: String = b.appIconCyberNeon
     val appIconCyberNeonDesc: String = b.appIconCyberNeonDesc
 
+    val libTabArtists: String = b.libTabArtists
+    val followArtist: String = b.followArtist
+    val followingArtist: String = b.followingArtist
+    val artistFollowedToast: String = b.artistFollowedToast
+    val artistUnfollowedToast: String = b.artistUnfollowedToast
+    val artistAboutTitle: String = b.artistAboutTitle
+    val artistMonthlyAudienceFallback: String = b.artistMonthlyAudienceFallback
+    val artistRadioAction: String = b.artistRadioAction
+    val libArtistsEmpty: String = b.libArtistsEmpty
+    val libArtistsCountFmt: String = b.libArtistsCountFmt
+    val releaseRadarTitle: String = b.releaseRadarTitle
+    val topResultTitle: String = b.topResultTitle
+    val openAction: String = b.openAction
+    val queuePeekTitle: String = b.queuePeekTitle
+    val queuePeekEmpty: String = b.queuePeekEmpty
+    val autoPlayBluetoothTitle: String = b.autoPlayBluetoothTitle
+    val autoPlayBluetoothDesc: String = b.autoPlayBluetoothDesc
+    val floatingLyricsTitle: String = b.floatingLyricsTitle
+    val floatingLyricsDesc: String = b.floatingLyricsDesc
+    val floatingLyricsPermissionMissing: String = b.floatingLyricsPermissionMissing
+    val floatingLyricsGrantPermission: String = b.floatingLyricsGrantPermission
+    val floatingLyricsEnable: String = b.floatingLyricsEnable
+    val floatingLyricsLockPosition: String = b.floatingLyricsLockPosition
+    val floatingLyricsLockDesc: String = b.floatingLyricsLockDesc
+    val floatingLyricsShowInsideApp: String = b.floatingLyricsShowInsideApp
+    val floatingLyricsShowInsideAppDesc: String = b.floatingLyricsShowInsideAppDesc
+    val floatingLyricsBgStyleLabel: String = b.floatingLyricsBgStyleLabel
+    val floatingLyricsBgDarkGlass: String = b.floatingLyricsBgDarkGlass
+    val floatingLyricsBgLightGlass: String = b.floatingLyricsBgLightGlass
+    val floatingLyricsBgUltraClear: String = b.floatingLyricsBgUltraClear
+    val floatingLyricsBgAccentTint: String = b.floatingLyricsBgAccentTint
+    val floatingLyricsAlignLabel: String = b.floatingLyricsAlignLabel
+    val floatingLyricsAlignLeft: String = b.floatingLyricsAlignLeft
+    val floatingLyricsAlignCenter: String = b.floatingLyricsAlignCenter
+    val floatingLyricsAlignRight: String = b.floatingLyricsAlignRight
+    val floatingLyricsFontScaleFmt: String = b.floatingLyricsFontScaleFmt
+    val floatingLyricsOpacityFmt: String = b.floatingLyricsOpacityFmt
+    val floatingLyricsWidthFmt: String = b.floatingLyricsWidthFmt
+    val floatingLyricsTextColorLabel: String = b.floatingLyricsTextColorLabel
+    val floatingLyricsAccentColorLabel: String = b.floatingLyricsAccentColorLabel
+    val floatingLyricsShowNextLine: String = b.floatingLyricsShowNextLine
+    val floatingLyricsShowTranslation: String = b.floatingLyricsShowTranslation
+    val floatingLyricsShowRomanization: String = b.floatingLyricsShowRomanization
+    val floatingLyricsResetPos: String = b.floatingLyricsResetPos
+    val floatingLyricsPreviewLabel: String = b.floatingLyricsPreviewLabel
+    val floatingLyricsShortcutTitle: String = b.floatingLyricsShortcutTitle
+    val floatingLyricsShortcutDesc: String = b.floatingLyricsShortcutDesc
+
     fun derive(block: AppStringsBuilder.() -> Unit): AppStrings =
         AppStringsBuilder().also { dst ->
             dst.navHome = navHome
@@ -1751,6 +1849,53 @@ class AppStrings internal constructor(b: AppStringsBuilder) {
             dst.appIconObsidianGoldDesc = appIconObsidianGoldDesc
             dst.appIconCyberNeon = appIconCyberNeon
             dst.appIconCyberNeonDesc = appIconCyberNeonDesc
+            dst.libTabArtists = libTabArtists
+            dst.followArtist = followArtist
+            dst.followingArtist = followingArtist
+            dst.artistFollowedToast = artistFollowedToast
+            dst.artistUnfollowedToast = artistUnfollowedToast
+            dst.artistAboutTitle = artistAboutTitle
+            dst.artistMonthlyAudienceFallback = artistMonthlyAudienceFallback
+            dst.artistRadioAction = artistRadioAction
+            dst.libArtistsEmpty = libArtistsEmpty
+            dst.libArtistsCountFmt = libArtistsCountFmt
+            dst.releaseRadarTitle = releaseRadarTitle
+            dst.topResultTitle = topResultTitle
+            dst.openAction = openAction
+            dst.queuePeekTitle = queuePeekTitle
+            dst.queuePeekEmpty = queuePeekEmpty
+            dst.autoPlayBluetoothTitle = autoPlayBluetoothTitle
+            dst.autoPlayBluetoothDesc = autoPlayBluetoothDesc
+            dst.floatingLyricsTitle = floatingLyricsTitle
+            dst.floatingLyricsDesc = floatingLyricsDesc
+            dst.floatingLyricsPermissionMissing = floatingLyricsPermissionMissing
+            dst.floatingLyricsGrantPermission = floatingLyricsGrantPermission
+            dst.floatingLyricsEnable = floatingLyricsEnable
+            dst.floatingLyricsLockPosition = floatingLyricsLockPosition
+            dst.floatingLyricsLockDesc = floatingLyricsLockDesc
+            dst.floatingLyricsShowInsideApp = floatingLyricsShowInsideApp
+            dst.floatingLyricsShowInsideAppDesc = floatingLyricsShowInsideAppDesc
+            dst.floatingLyricsBgStyleLabel = floatingLyricsBgStyleLabel
+            dst.floatingLyricsBgDarkGlass = floatingLyricsBgDarkGlass
+            dst.floatingLyricsBgLightGlass = floatingLyricsBgLightGlass
+            dst.floatingLyricsBgUltraClear = floatingLyricsBgUltraClear
+            dst.floatingLyricsBgAccentTint = floatingLyricsBgAccentTint
+            dst.floatingLyricsAlignLabel = floatingLyricsAlignLabel
+            dst.floatingLyricsAlignLeft = floatingLyricsAlignLeft
+            dst.floatingLyricsAlignCenter = floatingLyricsAlignCenter
+            dst.floatingLyricsAlignRight = floatingLyricsAlignRight
+            dst.floatingLyricsFontScaleFmt = floatingLyricsFontScaleFmt
+            dst.floatingLyricsOpacityFmt = floatingLyricsOpacityFmt
+            dst.floatingLyricsWidthFmt = floatingLyricsWidthFmt
+            dst.floatingLyricsTextColorLabel = floatingLyricsTextColorLabel
+            dst.floatingLyricsAccentColorLabel = floatingLyricsAccentColorLabel
+            dst.floatingLyricsShowNextLine = floatingLyricsShowNextLine
+            dst.floatingLyricsShowTranslation = floatingLyricsShowTranslation
+            dst.floatingLyricsShowRomanization = floatingLyricsShowRomanization
+            dst.floatingLyricsResetPos = floatingLyricsResetPos
+            dst.floatingLyricsPreviewLabel = floatingLyricsPreviewLabel
+            dst.floatingLyricsShortcutTitle = floatingLyricsShortcutTitle
+            dst.floatingLyricsShortcutDesc = floatingLyricsShortcutDesc
         }.apply(block).build()
 
     fun themeLabel(mode: AppThemeMode): String = when (mode) {
@@ -1875,6 +2020,19 @@ class AppStrings internal constructor(b: AppStringsBuilder) {
         AppIconVariant.MATRIX -> appIconMatrixDesc
         AppIconVariant.OBSIDIAN_GOLD -> appIconObsidianGoldDesc
         AppIconVariant.CYBER_NEON -> appIconCyberNeonDesc
+    }
+
+    fun floatingLyricsBgStyleLabel(style: FloatingLyricsBgStyle): String = when (style) {
+        FloatingLyricsBgStyle.DARK_GLASS -> floatingLyricsBgDarkGlass
+        FloatingLyricsBgStyle.LIGHT_GLASS -> floatingLyricsBgLightGlass
+        FloatingLyricsBgStyle.ULTRA_CLEAR -> floatingLyricsBgUltraClear
+        FloatingLyricsBgStyle.ACCENT_TINT -> floatingLyricsBgAccentTint
+    }
+
+    fun floatingLyricsAlignLabel(align: FloatingLyricsAlign): String = when (align) {
+        FloatingLyricsAlign.LEFT -> floatingLyricsAlignLeft
+        FloatingLyricsAlign.CENTER -> floatingLyricsAlignCenter
+        FloatingLyricsAlign.RIGHT -> floatingLyricsAlignRight
     }
 }
 

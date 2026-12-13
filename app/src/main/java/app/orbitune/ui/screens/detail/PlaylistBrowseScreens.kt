@@ -113,10 +113,11 @@ fun PlaylistDetailScreen(
     var isLoading by remember(playlistId) { mutableStateOf(true) }
     var isLoadingMore by remember(playlistId) { mutableStateOf(false) }
     var errorMsg by remember(playlistId) { mutableStateOf<String?>(null) }
+    var retryKey by remember(playlistId) { mutableStateOf(0) }
 
     BackHandler(onBack = onBack)
 
-    LaunchedEffect(playlistId) {
+    LaunchedEffect(playlistId, retryKey) {
         isLoading = true
         errorMsg = null
         ytManager.getPlaylist(playlistId)
@@ -153,8 +154,18 @@ fun PlaylistDetailScreen(
                 }
             }
             errorMsg != null -> {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(errorMsg.orEmpty(), color = colors.textSecondary)
+                Box(modifier = Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(errorMsg.orEmpty(), color = colors.textSecondary)
+                        Button(
+                            onClick = { retryKey++ },
+                            colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                            shape = RoundedCornerShape(16.dp),
+                            modifier = Modifier.testTag("playlist_retry_button"),
+                        ) {
+                            Text(s.retry)
+                        }
+                    }
                 }
             }
             page != null -> {

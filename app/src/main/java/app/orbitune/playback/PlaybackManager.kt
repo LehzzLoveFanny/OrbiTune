@@ -293,8 +293,14 @@ class PlaybackManager(
         }
         if (audioEffects != null) {
             scope.launch {
+                var hasSeenInitialRoute = false
                 audioEffects.currentAudioRoute.collectLatest { newRoute ->
                     val prevRoute = activeAudioRouteCache
+                    if (!hasSeenInitialRoute) {
+                        hasSeenInitialRoute = true
+                        activeAudioRouteCache = newRoute
+                        return@collectLatest
+                    }
                     if (newRoute == prevRoute) return@collectLatest
                     activeAudioRouteCache = newRoute
                     if (latestAudioConfig.autoEqProfileEnabled) {
@@ -308,6 +314,14 @@ class PlaybackManager(
                                 audioEffects.applyDeviceEqProfile(savedNext)
                             }
                         }
+                    }
+                    if (latestAudioConfig.autoPlayOnBluetoothConnect &&
+                        newRoute == AudioRouteType.BLUETOOTH &&
+                        prevRoute != AudioRouteType.BLUETOOTH &&
+                        !_playerState.value.isPlaying &&
+                        _playerState.value.currentTrack != null
+                    ) {
+                        togglePlayPause()
                     }
                 }
             }

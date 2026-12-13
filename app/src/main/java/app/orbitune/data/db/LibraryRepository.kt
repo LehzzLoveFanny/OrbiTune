@@ -23,9 +23,13 @@ class LibraryRepository(
     private val searchHistoryDao = db.searchHistoryDao()
     private val listeningStatDao = db.listeningStatDao()
     private val songMomentDao = db.songMomentDao()
+    private val followedArtistDao = db.followedArtistDao()
 
     val favorites: Flow<List<Track>> =
         favoriteDao.observeAll().map { rows -> rows.map { it.toTrack() } }
+
+    val followedArtists: Flow<List<app.orbitune.data.model.FollowedArtist>> =
+        followedArtistDao.observeAll().map { rows -> rows.map { it.toModel() } }
 
     val history: Flow<List<Track>> =
         historyDao.observeRecent().map { rows -> rows.map { it.toTrack() } }
@@ -85,6 +89,33 @@ class LibraryRepository(
             favoriteDao.upsert(track.toFavoriteEntity())
             return true
         }
+    }
+
+    fun observeIsArtistFollowed(artistId: String): Flow<Boolean> =
+        followedArtistDao.observeIsFollowed(artistId)
+
+    suspend fun toggleFollowArtist(artist: app.orbitune.data.model.FollowedArtist): Boolean {
+        val cleanId = artist.artistId.trim()
+        if (cleanId.isBlank()) return false
+        val exists = followedArtistDao.isFollowed(cleanId)
+        if (exists) {
+            followedArtistDao.deleteById(cleanId)
+            return false
+        } else {
+            followedArtistDao.upsert(artist.copy(artistId = cleanId).toEntity())
+            return true
+        }
+    }
+
+    suspend fun followArtist(artist: app.orbitune.data.model.FollowedArtist) {
+        val cleanId = artist.artistId.trim()
+        if (cleanId.isNotBlank()) {
+            followedArtistDao.upsert(artist.copy(artistId = cleanId).toEntity())
+        }
+    }
+
+    suspend fun unfollowArtist(artistId: String) {
+        followedArtistDao.deleteById(artistId)
     }
 
     suspend fun recordHistory(track: Track) {
@@ -221,6 +252,7 @@ class LibraryRepository(
         val favs = favoriteDao.getAll().map { it.toTrack() }
         val hist = historyDao.getAll().map { it.toTrack() }
         val search = searchHistoryDao.getAll().map { it.query }
+        val followed = followedArtistDao.getAll().map { it.toModel() }
         val pls = playlistDao.getAllPlaylists().map { pl ->
             val tracks = playlistDao.getTracks(pl.id).map { it.toTrack() }
             BackupPlaylist(name = pl.name, createdAt = pl.createdAt, tracks = tracks)
@@ -230,6 +262,7 @@ class LibraryRepository(
             history = hist,
             playlists = pls,
             searchHistory = search,
+            followedArtists = followed,
         )
     }
 
@@ -239,6 +272,7 @@ class LibraryRepository(
             historyDao.clearAll()
             playlistDao.clearAll()
             searchHistoryDao.clearAll()
+            followedArtistDao.clearAll()
         }
         val baseTime = System.currentTimeMillis()
         backup.favorites.forEachIndexed { idx, track ->
@@ -249,6 +283,11 @@ class LibraryRepository(
         }
         backup.searchHistory.forEachIndexed { idx, q ->
             searchHistoryDao.upsert(SearchHistoryEntity(query = q, searchedAt = baseTime - idx))
+        }
+        backup.followedArtists.forEachIndexed { idx, artist ->
+            if (artist.artistId.isNotBlank()) {
+                followedArtistDao.upsert(artist.copy(followedAt = artist.followedAt.takeIf { it > 0L } ?: (baseTime - idx)).toEntity())
+            }
         }
         backup.playlists.forEach { bpl ->
             val id = playlistDao.insertPlaylist(

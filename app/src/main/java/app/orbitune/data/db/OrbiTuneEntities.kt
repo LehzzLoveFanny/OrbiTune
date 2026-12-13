@@ -209,3 +209,29 @@ data class SongMomentEntity(
         createdAt = createdAt,
     )
 }
+
+@Entity(tableName = "followed_artists")
+data class FollowedArtistEntity(
+    @PrimaryKey val artistId: String,
+    val name: String,
+    val thumbnailUrl: String,
+    val subscribers: String?,
+    val followedAt: Long = System.currentTimeMillis(),
+) {
+    fun toModel(): app.orbitune.data.model.FollowedArtist = app.orbitune.data.model.FollowedArtist(
+        artistId = artistId,
+        name = name,
+        thumbnailUrl = thumbnailUrl,
+        subscribers = subscribers,
+        followedAt = followedAt,
+    )
+}
+
+fun app.orbitune.data.model.FollowedArtist.toEntity(): FollowedArtistEntity =
+    FollowedArtistEntity(
+        artistId = artistId,
+        name = name,
+        thumbnailUrl = thumbnailUrl,
+        subscribers = subscribers,
+        followedAt = followedAt,
+    )

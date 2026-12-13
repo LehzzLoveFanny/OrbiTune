@@ -33,6 +33,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -75,8 +76,10 @@ import app.orbitune.data.model.toTrackOrNull
 import app.orbitune.i18n.AppStrings
 import app.orbitune.i18n.LocalAppStrings
 import app.orbitune.i18n.formatLocalized
+import androidx.compose.ui.graphics.Color
 import app.orbitune.ui.components.OrbiTuneLogoLoader
 import app.orbitune.ui.components.TrackListRow
+import app.orbitune.ui.components.liquidGlassCard
 import app.orbitune.ui.theme.LocalOrbiTuneColors
 import coil.compose.AsyncImage
 import com.maxrave.kotlinytmusicscraper.YouTube
@@ -441,7 +444,18 @@ fun SearchScreen(
                 }
 
                 else -> {
-                    items(results, key = { "res_${it.type}_${it.id}" }) { item ->
+                    val topResult = results.first()
+                    item(key = "top_result_${topResult.type}_${topResult.id}") {
+                        SearchTopResultCard(
+                            item = topResult,
+                            onPlayTrack = onPlayTrack,
+                            onOpenAlbum = onOpenAlbum,
+                            onOpenArtist = onOpenArtist,
+                            onOpenPlaylist = onOpenPlaylist,
+                        )
+                    }
+
+                    items(results.drop(1), key = { "res_${it.type}_${it.id}" }) { item ->
                         SearchYTItemRow(
                             item = item,
                             currentTrackId = currentTrackId,
@@ -543,7 +557,7 @@ private fun SearchYTItemRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 3.dp)
-                .clip(RoundedCornerShape(18.dp))
+                .liquidGlassCard(cornerRadius = 18.dp, elevation = 3.dp)
                 .clickable {
                     when (item) {
                         is AlbumItem -> onOpenAlbum(item.browseId)
@@ -552,10 +566,10 @@ private fun SearchYTItemRow(
                         else -> Unit
                     }
                 },
-            color = colors.surface.copy(alpha = 0f),
+            color = Color.Transparent,
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -589,6 +603,116 @@ private fun SearchYTItemRow(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchTopResultCard(
+    item: YTItem,
+    onPlayTrack: (Track) -> Unit,
+    onOpenAlbum: (String) -> Unit,
+    onOpenArtist: (String) -> Unit,
+    onOpenPlaylist: (String) -> Unit,
+) {
+    val colors = LocalOrbiTuneColors.current
+    val s = LocalAppStrings.current
+    val track = item.toTrackOrNull()
+    val isArtist = item is ArtistItem
+
+    val subtitle = when (item) {
+        is SongItem -> "${s.songNoun} • ${item.artists.joinToString(", ") { it.name }}"
+        is VideoItem -> "${s.musicVideoNoun} • ${item.artists.joinToString(", ") { it.name }}"
+        is AlbumItem -> "${s.albumNoun} • ${item.artists?.joinToString(", ") { it.name }.orEmpty()}"
+        is ArtistItem -> "${s.artistNoun} • ${item.subscribers.orEmpty()}".trimEnd(' ', '•')
+        is PlaylistItem -> "${s.playlistNoun} • ${item.author?.name ?: item.songCountText.orEmpty()}".trimEnd(' ', '•')
+    }
+
+    fun activate() {
+        when (item) {
+            is SongItem, is VideoItem -> track?.let(onPlayTrack)
+            is AlbumItem -> onOpenAlbum(item.browseId)
+            is ArtistItem -> onOpenArtist(item.id)
+            is PlaylistItem -> onOpenPlaylist(item.id)
+        }
+    }
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 6.dp)
+            .liquidGlassCard(cornerRadius = 24.dp, emphasized = true, highlighted = true)
+            .clickable { activate() }
+            .testTag("search_top_result_card"),
+        shape = RoundedCornerShape(24.dp),
+        color = Color.Transparent,
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = s.topResultTitle,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = colors.accent,
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(72.dp)
+                        .clip(if (isArtist) CircleShape else RoundedCornerShape(18.dp))
+                        .background(colors.surfaceElevated)
+                        .border(
+                            1.dp,
+                            colors.divider,
+                            if (isArtist) CircleShape else RoundedCornerShape(18.dp),
+                        ),
+                ) {
+                    AsyncImage(
+                        model = item.thumbnail,
+                        contentDescription = item.title,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.title,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.textPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Button(
+                    onClick = { activate() },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+                    modifier = Modifier.height(48.dp),
+                ) {
+                    if (track != null) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = s.play, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(s.play, fontWeight = FontWeight.SemiBold)
+                    } else {
+                        Text(s.openAction, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }

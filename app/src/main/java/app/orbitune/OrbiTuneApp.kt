@@ -14,10 +14,12 @@ import app.orbitune.data.db.LibraryRepository
 import app.orbitune.data.db.OrbiTuneDatabase
 import app.orbitune.data.local.LocalAudioRepository
 import app.orbitune.data.prefs.OrbiTunePreferences
+import app.orbitune.data.model.FloatingLyricsConfig
 import app.orbitune.i18n.AppLanguage
 import app.orbitune.i18n.AppStrings
 import app.orbitune.i18n.IndonesianStrings
 import app.orbitune.i18n.stringsFor
+import app.orbitune.overlay.FloatingLyricsController
 import app.orbitune.overlay.IslandConfig
 import app.orbitune.overlay.SystemDynamicIslandController
 import app.orbitune.playback.AmbientSoundEngine
@@ -70,6 +72,8 @@ class OrbiTuneApp : Application() {
     lateinit var playbackManager: PlaybackManager
         private set
     lateinit var systemDynamicIslandController: SystemDynamicIslandController
+        private set
+    lateinit var floatingLyricsController: FloatingLyricsController
         private set
 
     private val _isAppInForeground = MutableStateFlow(true)
@@ -129,6 +133,20 @@ class OrbiTuneApp : Application() {
             onSaveConfig = { updated -> prefs.updateIslandConfig(updated) },
         )
         systemDynamicIslandController.startObserving()
+
+        val floatingLyricsState = prefs.floatingLyricsConfig.stateIn(
+            scope = appScope,
+            started = SharingStarted.Eagerly,
+            initialValue = FloatingLyricsConfig(),
+        )
+        floatingLyricsController = FloatingLyricsController(
+            context = this,
+            playbackManager = playbackManager,
+            configFlow = floatingLyricsState,
+            foregroundFlow = isAppInForeground,
+            onSaveConfig = { updated -> prefs.updateFloatingLyricsConfig(updated) },
+        )
+        floatingLyricsController.startObserving()
 
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}

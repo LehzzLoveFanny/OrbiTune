@@ -304,7 +304,7 @@ fun AccountScreen(
                         )
                     }
                     Spacer(modifier = Modifier.width(12.dp))
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = s.appInfoTitle,
                             style = MaterialTheme.typography.titleSmall,
@@ -315,6 +315,19 @@ fun AccountScreen(
                             text = s.appInfoSubtitle,
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.textSecondary,
+                        )
+                    }
+                    Surface(
+                        color = colors.accentSoft,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.testTag("app_version_badge"),
+                    ) {
+                        Text(
+                            text = "v${app.orbitune.BuildConfig.VERSION_NAME}",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.accent,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
                 }

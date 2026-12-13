@@ -20,6 +20,7 @@ import app.orbitune.data.model.AudioRouteType
 import app.orbitune.data.model.DeviceEqProfile
 import app.orbitune.data.model.DynamicIslandConfig
 import app.orbitune.data.model.DynamicIslandStyle
+import app.orbitune.data.model.FloatingLyricsConfig
 import app.orbitune.data.model.LandscapeLyricsSide
 import app.orbitune.data.model.LyricsRenderEngine
 import app.orbitune.data.model.NowPlayingConfig
@@ -110,7 +111,9 @@ class OrbiTunePreferences(private val context: Context) {
         val NP_HAPTIC_BASS_PULSE = booleanPreferencesKey("np_haptic_bass_pulse")
         val AUDIO_SKIP_SILENCE = booleanPreferencesKey("audio_skip_silence")
         val AUDIO_LOUDNESS_LIMITER = booleanPreferencesKey("audio_loudness_limiter")
+        val AUDIO_AUTOPLAY_BLUETOOTH = booleanPreferencesKey("audio_autoplay_bluetooth")
         val WAKE_ALARM_JSON = stringPreferencesKey("wake_alarm_json")
+        val FLOATING_LYRICS_CONFIG_JSON = stringPreferencesKey("floating_lyrics_config_json")
     }
 
     private val islandJson = Json {
@@ -124,8 +127,8 @@ class OrbiTunePreferences(private val context: Context) {
     val themeMode: Flow<AppThemeMode> =
         context.dataStore.data.map { prefs ->
             runCatching {
-                AppThemeMode.valueOf(prefs[Keys.THEME_MODE] ?: AppThemeMode.DARK_ORIGINAL.name)
-            }.getOrDefault(AppThemeMode.DARK_ORIGINAL)
+                AppThemeMode.valueOf(prefs[Keys.THEME_MODE] ?: AppThemeMode.WHITE.name)
+            }.getOrDefault(AppThemeMode.WHITE)
         }
 
     val appIconVariant: Flow<AppIconVariant> =
@@ -170,7 +173,16 @@ class OrbiTunePreferences(private val context: Context) {
                 autoEqProfileEnabled = prefs[Keys.AUDIO_AUTO_EQ_PROFILE] ?: true,
                 skipSilenceEnabled = prefs[Keys.AUDIO_SKIP_SILENCE] ?: false,
                 loudnessLimiterEnabled = prefs[Keys.AUDIO_LOUDNESS_LIMITER] ?: false,
+                autoPlayOnBluetoothConnect = prefs[Keys.AUDIO_AUTOPLAY_BLUETOOTH] ?: false,
             )
+        }
+
+    val floatingLyricsConfig: Flow<FloatingLyricsConfig> =
+        context.dataStore.data.map { prefs ->
+            val raw = prefs[Keys.FLOATING_LYRICS_CONFIG_JSON].orEmpty()
+            if (raw.isBlank()) FloatingLyricsConfig()
+            else runCatching { islandJson.decodeFromString<FloatingLyricsConfig>(raw) }
+                .getOrDefault(FloatingLyricsConfig())
         }
 
     val wakeAlarmConfig: Flow<WakeAlarmConfig> =
@@ -354,7 +366,42 @@ class OrbiTunePreferences(private val context: Context) {
             it[Keys.AUDIO_AUTO_EQ_PROFILE] = config.autoEqProfileEnabled
             it[Keys.AUDIO_SKIP_SILENCE] = config.skipSilenceEnabled
             it[Keys.AUDIO_LOUDNESS_LIMITER] = config.loudnessLimiterEnabled
+            it[Keys.AUDIO_AUTOPLAY_BLUETOOTH] = config.autoPlayOnBluetoothConnect
         }
+    }
+
+    suspend fun updateFloatingLyricsConfig(config: FloatingLyricsConfig) {
+        val clamped = config.copy(
+            fontScale = config.fontScale.coerceIn(0.75f, 1.60f),
+            opacity = config.opacity.coerceIn(0, 100),
+            maxWidthDp = config.maxWidthDp.coerceIn(200, 380),
+            posXFraction = config.posXFraction.coerceIn(0f, 1f),
+            posYFraction = config.posYFraction.coerceIn(0.02f, 0.92f),
+        )
+        context.dataStore.edit { prefs ->
+            prefs[Keys.FLOATING_LYRICS_CONFIG_JSON] = islandJson.encodeToString(clamped)
+        }
+    }
+
+    suspend fun updateFloatingLyricsConfig(transform: (FloatingLyricsConfig) -> FloatingLyricsConfig) {
+        context.dataStore.edit { prefs ->
+            val raw = prefs[Keys.FLOATING_LYRICS_CONFIG_JSON].orEmpty()
+            val cur = if (raw.isBlank()) FloatingLyricsConfig()
+            else runCatching { islandJson.decodeFromString<FloatingLyricsConfig>(raw) }.getOrDefault(FloatingLyricsConfig())
+            val next = transform(cur)
+            val clamped = next.copy(
+                fontScale = next.fontScale.coerceIn(0.75f, 1.60f),
+                opacity = next.opacity.coerceIn(0, 100),
+                maxWidthDp = next.maxWidthDp.coerceIn(200, 380),
+                posXFraction = next.posXFraction.coerceIn(0f, 1f),
+                posYFraction = next.posYFraction.coerceIn(0.02f, 0.92f),
+            )
+            prefs[Keys.FLOATING_LYRICS_CONFIG_JSON] = islandJson.encodeToString(clamped)
+        }
+    }
+
+    suspend fun resetFloatingLyricsPosition() {
+        updateFloatingLyricsConfig { it.copy(posXFraction = 0.5f, posYFraction = 0.16f) }
     }
 
     suspend fun saveWakeAlarmConfig(config: WakeAlarmConfig) {

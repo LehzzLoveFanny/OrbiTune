@@ -1,5 +1,8 @@
 package app.orbitune.ui.screens.settings
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -11,6 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -33,29 +39,40 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.BlurOn
+import androidx.compose.material.icons.filled.BluetoothAudio
 import androidx.compose.material.icons.filled.CellTower
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Equalizer
+import androidx.compose.material.icons.filled.FormatAlignCenter
+import androidx.compose.material.icons.filled.FormatAlignLeft
+import androidx.compose.material.icons.filled.FormatAlignRight
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Radio
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Subtitles
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Vibration
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,6 +86,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -78,7 +96,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -89,6 +109,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.orbitune.core.AppIconManager
 import app.orbitune.core.LyricsTranslator
 import app.orbitune.data.backup.BackupManager
@@ -97,6 +121,9 @@ import app.orbitune.data.model.AppThemeMode
 import app.orbitune.data.model.AudioPlaybackConfig
 import app.orbitune.data.model.AudioQuality
 import app.orbitune.data.model.EqualizerState
+import app.orbitune.data.model.FloatingLyricsAlign
+import app.orbitune.data.model.FloatingLyricsBgStyle
+import app.orbitune.data.model.FloatingLyricsConfig
 import app.orbitune.data.model.LyricsRenderEngine
 import app.orbitune.data.model.NowPlayingConfig
 import app.orbitune.data.model.SleepTimerState
@@ -105,10 +132,12 @@ import app.orbitune.data.prefs.OrbiTunePreferences
 import app.orbitune.i18n.AppLanguage
 import app.orbitune.i18n.LocalAppStrings
 import app.orbitune.i18n.formatLocalized
+import app.orbitune.overlay.canDrawSystemOverlays
 import app.orbitune.ui.components.CustomizerSelectionDialog
 import app.orbitune.ui.components.CustomizerTriggerRow
 import app.orbitune.ui.components.DialogChoiceCard
 import app.orbitune.ui.components.NowPlayingCustomizerSections
+import app.orbitune.ui.components.liquidGlassCard
 import app.orbitune.ui.theme.LocalOrbiTuneColors
 import app.orbitune.ui.theme.PlayerFontManager
 import kotlinx.coroutines.launch
@@ -547,6 +576,7 @@ private enum class LyricsPopupKind {
     SYNC_OFFSET,
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun LyricsSettingsScreen(
     prefs: OrbiTunePreferences,
@@ -559,8 +589,40 @@ fun LyricsSettingsScreen(
     val colors = LocalOrbiTuneColors.current
     val s = LocalAppStrings.current
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     var activePopup by remember { mutableStateOf<LyricsPopupKind?>(null) }
+
+    val floatingCfg by prefs.floatingLyricsConfig.collectAsStateWithLifecycle(
+        initialValue = FloatingLyricsConfig(),
+    )
+    var hasOverlayPerm by remember { mutableStateOf(canDrawSystemOverlays(context)) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasOverlayPerm = canDrawSystemOverlays(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    fun openOverlayPermissionSettings() {
+        runCatching {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:${context.packageName}"),
+            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        }
+    }
+
+    fun updateFloating(transform: (FloatingLyricsConfig) -> FloatingLyricsConfig) {
+        scope.launch {
+            prefs.updateFloatingLyricsConfig(transform)
+        }
+    }
 
     BackHandler(onBack = onBack)
 
@@ -717,6 +779,466 @@ fun LyricsSettingsScreen(
                         }
                     },
                 )
+            }
+        }
+
+        // Dynamic Island Floating Lyrics (Lyrics-Only, Draggable, Position Lock & Styling)
+        item {
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = s.floatingLyricsTitle,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = colors.textPrimary,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            Text(
+                text = s.floatingLyricsDesc,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.textSecondary,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Live Interactive Capsule Preview
+            val opacityFrac = (floatingCfg.opacity.coerceIn(0, 100) / 100f)
+            val textColor = Color(floatingCfg.textColorArgb.toInt())
+            val accentColor = Color(floatingCfg.accentColorArgb.toInt())
+            val previewBgColor = when (floatingCfg.bgStyle) {
+                FloatingLyricsBgStyle.DARK_GLASS -> Color(0xFF101218).copy(alpha = (opacityFrac * 0.88f).coerceIn(0f, 1f))
+                FloatingLyricsBgStyle.LIGHT_GLASS -> Color(0xFFF8FAFF).copy(alpha = (opacityFrac * 0.90f).coerceIn(0f, 1f))
+                FloatingLyricsBgStyle.ULTRA_CLEAR -> Color(0xFF12161E).copy(alpha = (opacityFrac * 0.34f).coerceIn(0f, 1f))
+                FloatingLyricsBgStyle.ACCENT_TINT -> lerp(
+                    Color(0xFF12141C),
+                    accentColor,
+                    0.34f,
+                ).copy(alpha = (opacityFrac * 0.89f).coerceIn(0f, 1f))
+            }
+            val previewAlign = when (floatingCfg.align) {
+                FloatingLyricsAlign.LEFT -> Alignment.Start
+                FloatingLyricsAlign.CENTER -> Alignment.CenterHorizontally
+                FloatingLyricsAlign.RIGHT -> Alignment.End
+            }
+            val previewTextAlign = when (floatingCfg.align) {
+                FloatingLyricsAlign.LEFT -> TextAlign.Start
+                FloatingLyricsAlign.CENTER -> TextAlign.Center
+                FloatingLyricsAlign.RIGHT -> TextAlign.End
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlassCard(22.dp)
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = s.floatingLyricsPreviewLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = colors.textSecondary,
+                    )
+                    if (floatingCfg.locked) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Lock,
+                                contentDescription = null,
+                                tint = accentColor,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = s.floatingLyricsLockPosition,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = accentColor,
+                            )
+                        }
+                    }
+                }
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    colors.accent.copy(alpha = 0.22f),
+                                    colors.surfaceElevated,
+                                    accentColor.copy(alpha = 0.18f),
+                                ),
+                            ),
+                        )
+                        .padding(horizontal = 12.dp, vertical = 18.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .widthIn(max = floatingCfg.maxWidthDp.dp)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(previewBgColor)
+                            .border(
+                                width = 1.dp,
+                                color = Color.White.copy(alpha = (0.14f + 0.16f * opacityFrac).coerceIn(0.08f, 0.35f)),
+                                shape = RoundedCornerShape(22.dp),
+                            )
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        horizontalAlignment = previewAlign,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                    ) {
+                        Text(
+                            text = s.diSampleLyricLine,
+                            color = textColor,
+                            fontSize = (15f * floatingCfg.fontScale.coerceIn(0.75f, 1.5f)).sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = previewTextAlign,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (floatingCfg.showRomanization || floatingCfg.showTranslation) {
+                            Text(
+                                text = s.fontPreviewSample,
+                                color = accentColor,
+                                fontSize = (11.5f * floatingCfg.fontScale.coerceIn(0.75f, 1.5f)).sp,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = previewTextAlign,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        if (floatingCfg.showNextLine) {
+                            Text(
+                                text = "♪ ${s.diSampleSongTitle}",
+                                color = textColor.copy(alpha = 0.56f),
+                                fontSize = (11.5f * floatingCfg.fontScale.coerceIn(0.75f, 1.5f)).sp,
+                                textAlign = previewTextAlign,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!hasOverlayPerm) {
+            item {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, colors.accent.copy(alpha = 0.45f), RoundedCornerShape(20.dp)),
+                    shape = RoundedCornerShape(20.dp),
+                    color = colors.accentSoft,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Layers,
+                            contentDescription = null,
+                            tint = colors.accent,
+                            modifier = Modifier.size(22.dp),
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Text(
+                            text = s.floatingLyricsPermissionMissing,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.textPrimary,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Button(
+                            onClick = ::openOverlayPermissionSettings,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("floating_lyrics_grant_overlay_button"),
+                        ) {
+                            Text(s.floatingLyricsGrantPermission)
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            SettingsGroupCard {
+                LyricsSwitchRow(
+                    icon = Icons.Filled.Lyrics,
+                    iconTint = Color(0xFF0A84FF),
+                    title = s.floatingLyricsEnable,
+                    subtitle = s.floatingLyricsDesc,
+                    checked = floatingCfg.enabled && hasOverlayPerm,
+                    testTag = "floating_lyrics_enable_switch",
+                    onCheckedChange = { enabled ->
+                        if (enabled && !hasOverlayPerm) {
+                            openOverlayPermissionSettings()
+                        } else {
+                            updateFloating { it.copy(enabled = enabled) }
+                        }
+                    },
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(start = 60.dp))
+                LyricsSwitchRow(
+                    icon = Icons.Filled.Lock,
+                    iconTint = Color(0xFF34C759),
+                    title = s.floatingLyricsLockPosition,
+                    subtitle = s.floatingLyricsLockDesc,
+                    checked = floatingCfg.locked,
+                    testTag = "floating_lyrics_lock_switch",
+                    onCheckedChange = { locked ->
+                        updateFloating { it.copy(locked = locked) }
+                    },
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(start = 60.dp))
+                LyricsSwitchRow(
+                    icon = Icons.Filled.Visibility,
+                    iconTint = Color(0xFFBF5AF2),
+                    title = s.floatingLyricsShowInsideApp,
+                    subtitle = s.floatingLyricsShowInsideAppDesc,
+                    checked = floatingCfg.showInsideApp,
+                    testTag = "floating_lyrics_inside_app_switch",
+                    onCheckedChange = { inside ->
+                        updateFloating { it.copy(showInsideApp = inside) }
+                    },
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(start = 60.dp))
+                LyricsSwitchRow(
+                    icon = Icons.Filled.Subtitles,
+                    iconTint = Color(0xFFFF9F0A),
+                    title = s.floatingLyricsShowNextLine,
+                    subtitle = s.lyricsSettingsDesc,
+                    checked = floatingCfg.showNextLine,
+                    testTag = "floating_lyrics_next_line_switch",
+                    onCheckedChange = { show ->
+                        updateFloating { it.copy(showNextLine = show) }
+                    },
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(start = 60.dp))
+                LyricsSwitchRow(
+                    icon = Icons.Filled.Translate,
+                    iconTint = Color(0xFF5A9DF8),
+                    title = s.floatingLyricsShowTranslation,
+                    subtitle = s.translateLyricsDesc,
+                    checked = floatingCfg.showTranslation,
+                    testTag = "floating_lyrics_translation_switch",
+                    onCheckedChange = { show ->
+                        updateFloating { it.copy(showTranslation = show) }
+                    },
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(start = 60.dp))
+                LyricsSwitchRow(
+                    icon = Icons.Filled.Tune,
+                    iconTint = Color(0xFF64D2FF),
+                    title = s.floatingLyricsShowRomanization,
+                    subtitle = s.romanizationDesc,
+                    checked = floatingCfg.showRomanization,
+                    testTag = "floating_lyrics_romanization_switch",
+                    onCheckedChange = { show ->
+                        updateFloating { it.copy(showRomanization = show) }
+                    },
+                )
+            }
+        }
+
+        // Style, Alignment, Size, Opacity, Width, Colors & Reset Position
+        item {
+            val textSwatches = listOf(
+                0xFFFFFFFFL,
+                0xFF101216L,
+                0xFFFFE484L,
+                0xFF8DE8FFL,
+                0xFFFFC2E2L,
+                0xFFA8FF9CL,
+            )
+            val accentSwatches = listOf(
+                0xFF5D9CFFL,
+                0xFF34C759L,
+                0xFFFF375FL,
+                0xFFBF5AF2L,
+                0xFFFF9F0AL,
+                0xFF64D2FFL,
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .liquidGlassCard(22.dp)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = s.floatingLyricsBgStyleLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    FloatingLyricsBgStyle.entries.forEach { bgStyle ->
+                        val selected = floatingCfg.bgStyle == bgStyle
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                updateFloating { cur ->
+                                    val autoText = when {
+                                        bgStyle == FloatingLyricsBgStyle.LIGHT_GLASS && cur.textColorArgb == 0xFFFFFFFFL -> 0xFF101216L
+                                        bgStyle != FloatingLyricsBgStyle.LIGHT_GLASS && cur.textColorArgb == 0xFF101216L -> 0xFFFFFFFFL
+                                        else -> cur.textColorArgb
+                                    }
+                                    cur.copy(bgStyle = bgStyle, textColorArgb = autoText)
+                                }
+                            },
+                            label = { Text(s.floatingLyricsBgStyleLabel(bgStyle)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = colors.accent,
+                                selectedLabelColor = Color.White,
+                            ),
+                            modifier = Modifier.testTag("floating_lyrics_bg_${bgStyle.name.lowercase()}"),
+                        )
+                    }
+                }
+
+                Text(
+                    text = s.floatingLyricsAlignLabel,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.textPrimary,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FloatingLyricsAlign.entries.forEach { align ->
+                        val selected = floatingCfg.align == align
+                        val icon = when (align) {
+                            FloatingLyricsAlign.LEFT -> Icons.Filled.FormatAlignLeft
+                            FloatingLyricsAlign.CENTER -> Icons.Filled.FormatAlignCenter
+                            FloatingLyricsAlign.RIGHT -> Icons.Filled.FormatAlignRight
+                        }
+                        FilterChip(
+                            selected = selected,
+                            onClick = { updateFloating { it.copy(align = align) } },
+                            leadingIcon = {
+                                Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                            },
+                            label = { Text(s.floatingLyricsAlignLabel(align)) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = colors.accent,
+                                selectedLabelColor = Color.White,
+                                selectedLeadingIconColor = Color.White,
+                            ),
+                            modifier = Modifier.testTag("floating_lyrics_align_${align.name.lowercase()}"),
+                        )
+                    }
+                }
+
+                Column {
+                    Text(
+                        text = formatLocalized(s.floatingLyricsFontScaleFmt, (floatingCfg.fontScale * 100f).roundToInt()),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.textPrimary,
+                    )
+                    Slider(
+                        value = floatingCfg.fontScale.coerceIn(0.75f, 1.45f),
+                        onValueChange = { scale -> updateFloating { it.copy(fontScale = scale) } },
+                        valueRange = 0.75f..1.45f,
+                        modifier = Modifier.testTag("floating_lyrics_font_scale_slider"),
+                    )
+                }
+
+                Column {
+                    Text(
+                        text = formatLocalized(s.floatingLyricsOpacityFmt, floatingCfg.opacity.coerceIn(0, 100)),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.textPrimary,
+                    )
+                    Slider(
+                        value = floatingCfg.opacity.coerceIn(0, 100).toFloat(),
+                        onValueChange = { op -> updateFloating { it.copy(opacity = op.roundToInt()) } },
+                        valueRange = 0f..100f,
+                        modifier = Modifier.testTag("floating_lyrics_opacity_slider"),
+                    )
+                }
+
+                Column {
+                    Text(
+                        text = formatLocalized(s.floatingLyricsWidthFmt, floatingCfg.maxWidthDp.coerceIn(200, 360)),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.textPrimary,
+                    )
+                    Slider(
+                        value = floatingCfg.maxWidthDp.coerceIn(200, 360).toFloat(),
+                        onValueChange = { w -> updateFloating { it.copy(maxWidthDp = w.roundToInt()) } },
+                        valueRange = 200f..360f,
+                        modifier = Modifier.testTag("floating_lyrics_width_slider"),
+                    )
+                }
+
+                Text(
+                    text = s.floatingLyricsTextColorLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.textPrimary,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    textSwatches.forEach { argb ->
+                        val selected = floatingCfg.textColorArgb == argb
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(Color(argb.toInt()))
+                                .border(
+                                    width = if (selected) 2.5.dp else 1.dp,
+                                    color = if (selected) colors.accent else colors.divider,
+                                    shape = CircleShape,
+                                )
+                                .clickable { updateFloating { it.copy(textColorArgb = argb) } },
+                        )
+                    }
+                }
+
+                Text(
+                    text = s.floatingLyricsAccentColorLabel,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.textPrimary,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    accentSwatches.forEach { argb ->
+                        val selected = floatingCfg.accentColorArgb == argb
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(Color(argb.toInt()))
+                                .border(
+                                    width = if (selected) 2.5.dp else 1.dp,
+                                    color = if (selected) colors.textPrimary else colors.divider,
+                                    shape = CircleShape,
+                                )
+                                .clickable { updateFloating { it.copy(accentColorArgb = argb) } },
+                        )
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = {
+                        scope.launch { prefs.resetFloatingLyricsPosition() }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("floating_lyrics_reset_position_button"),
+                ) {
+                    Icon(Icons.Filled.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(s.floatingLyricsResetPos)
+                }
             }
         }
     }
@@ -1091,6 +1613,22 @@ fun QualitySettingsScreen(
                     onCheckedChange = { enabled ->
                         scope.launch {
                             prefs.updateAudioPlaybackConfig(audioPlaybackConfig.copy(loudnessLimiterEnabled = enabled))
+                        }
+                    },
+                )
+                HorizontalDivider(color = colors.divider, modifier = Modifier.padding(start = 60.dp))
+                LyricsSwitchRow(
+                    icon = Icons.Filled.BluetoothAudio,
+                    iconTint = Color(0xFF0A84FF),
+                    title = s.autoPlayBluetoothTitle,
+                    subtitle = s.autoPlayBluetoothDesc,
+                    checked = audioPlaybackConfig.autoPlayOnBluetoothConnect,
+                    testTag = "quality_autoplay_bluetooth_switch",
+                    onCheckedChange = { enabled ->
+                        scope.launch {
+                            prefs.updateAudioPlaybackConfig(
+                                audioPlaybackConfig.copy(autoPlayOnBluetoothConnect = enabled),
+                            )
                         }
                     },
                 )

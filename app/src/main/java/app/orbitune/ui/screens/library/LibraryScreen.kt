@@ -32,11 +32,14 @@ import androidx.compose.material.icons.filled.Cancel
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Shuffle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -57,27 +60,38 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.shape.CircleShape
 import app.orbitune.core.YouTubeClientManager
 import app.orbitune.data.local.LocalAudioRepository
 import app.orbitune.data.model.DownloadTaskState
+import app.orbitune.data.model.FollowedArtist
 import app.orbitune.data.model.PlaylistUi
 import app.orbitune.data.model.Track
 import app.orbitune.data.model.UserAccountState
 import app.orbitune.i18n.AppStrings
 import app.orbitune.i18n.LocalAppStrings
 import app.orbitune.i18n.formatLocalized
+import app.orbitune.ui.components.SectionHeader
 import app.orbitune.ui.components.TrackListRow
+import app.orbitune.ui.components.YTItemCarouselCard
+import app.orbitune.ui.components.liquidGlassCard
 import app.orbitune.ui.theme.LocalOrbiTuneColors
 import coil.compose.AsyncImage
 import com.lehzz.unduh.DownloadedSong
 import com.lehzz.unduh.MusicDownloader
+import com.maxrave.kotlinytmusicscraper.models.AlbumItem
 import com.maxrave.kotlinytmusicscraper.models.PlaylistItem
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 enum class LibraryTab {
@@ -86,6 +100,7 @@ enum class LibraryTab {
     LOCAL,
     FAVORITES,
     PLAYLISTS,
+    ARTISTS,
     HISTORY;
 
     fun label(s: AppStrings): String = when (this) {
@@ -94,6 +109,7 @@ enum class LibraryTab {
         LOCAL -> s.libTabLocal
         FAVORITES -> s.libTabFavorites
         PLAYLISTS -> s.libTabPlaylists
+        ARTISTS -> s.libTabArtists
         HISTORY -> s.libTabHistory
     }
 }
@@ -128,6 +144,8 @@ fun LibraryScreen(
     modifier: Modifier = Modifier,
     onLongClickTrack: (Track) -> Unit = {},
     onCleanupDuplicates: (() -> Unit)? = null,
+    followedArtists: List<FollowedArtist> = emptyList(),
+    onUnfollowArtist: (String) -> Unit = {},
 ) {
     val colors = LocalOrbiTuneColors.current
     val s = LocalAppStrings.current
@@ -136,6 +154,8 @@ fun LibraryScreen(
     var localTracks by remember { mutableStateOf<List<Track>>(emptyList()) }
     var hasAudioPerm by remember { mutableStateOf(localAudioRepository.hasAudioPermission()) }
     var ytPlaylists by remember { mutableStateOf<List<PlaylistItem>>(emptyList()) }
+    var radarReleases by remember { mutableStateOf<List<AlbumItem>>(emptyList()) }
+    var isLoadingRadar by remember { mutableStateOf(false) }
 
     val audioPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         Manifest.permission.READ_MEDIA_AUDIO
@@ -171,6 +191,30 @@ fun LibraryScreen(
             ytManager.getLibraryPlaylists().onSuccess { ytPlaylists = it }
         } else {
             ytPlaylists = emptyList()
+        }
+    }
+
+    LaunchedEffect(selectedTab, followedArtists.map { it.artistId }) {
+        if (selectedTab == LibraryTab.ARTISTS && followedArtists.isNotEmpty() && radarReleases.isEmpty()) {
+            isLoadingRadar = true
+            val fetched = coroutineScope {
+                followedArtists.take(5).map { artist ->
+                    async {
+                        ytManager.getArtist(artist.artistId).getOrNull()
+                            ?.sections
+                            ?.flatMap { it.items }
+                            ?.filterIsInstance<AlbumItem>()
+                            .orEmpty()
+                    }
+                }.awaitAll().flatten()
+            }
+            radarReleases = fetched
+                .distinctBy { it.browseId }
+                .sortedByDescending { it.year ?: 0 }
+                .take(12)
+            isLoadingRadar = false
+        } else if (followedArtists.isEmpty()) {
+            radarReleases = emptyList()
         }
     }
 
@@ -519,12 +563,11 @@ fun LibraryScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp)
-                                    .border(1.dp, colors.divider, RoundedCornerShape(18.dp))
-                                    .clip(RoundedCornerShape(18.dp))
+                                    .liquidGlassCard(cornerRadius = 18.dp, elevation = 4.dp)
                                     .clickable { onOpenLocalPlaylist(pl.id) }
                                     .testTag("local_playlist_${pl.id}"),
                                 shape = RoundedCornerShape(18.dp),
-                                color = colors.surface,
+                                color = Color.Transparent,
                             ) {
                                 Row(
                                     modifier = Modifier.padding(12.dp),
@@ -571,10 +614,10 @@ fun LibraryScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp)
-                                    .clip(RoundedCornerShape(18.dp))
+                                    .liquidGlassCard(cornerRadius = 18.dp, elevation = 4.dp)
                                     .clickable { onOpenYtPlaylist(pl.id) },
                                 shape = RoundedCornerShape(18.dp),
-                                color = colors.surface,
+                                color = Color.Transparent,
                             ) {
                                 Row(
                                     modifier = Modifier.padding(12.dp),
@@ -590,6 +633,121 @@ fun LibraryScreen(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(pl.title, style = MaterialTheme.typography.titleSmall, color = colors.textPrimary)
                                         Text(pl.songCountText ?: "YouTube Music", style = MaterialTheme.typography.bodySmall, color = colors.textSecondary)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                LibraryTab.ARTISTS -> {
+                    if (followedArtists.isEmpty()) {
+                        item {
+                            EmptyLibraryCard(message = s.libArtistsEmpty)
+                        }
+                    } else {
+                        if (isLoadingRadar) {
+                            item {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = colors.accent)
+                                    Text(s.releaseRadarTitle, style = MaterialTheme.typography.titleSmall, color = colors.textSecondary)
+                                }
+                            }
+                        } else if (radarReleases.isNotEmpty()) {
+                            item {
+                                Column {
+                                    SectionHeader(title = s.releaseRadarTitle)
+                                    LazyRow(
+                                        contentPadding = PaddingValues(horizontal = 16.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    ) {
+                                        items(radarReleases, key = { "radar_${it.browseId}" }) { album ->
+                                            YTItemCarouselCard(
+                                                item = album,
+                                                onClick = { onOpenAlbum(album.browseId) },
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                }
+                            }
+                        }
+
+                        item {
+                            Text(
+                                text = formatLocalized(s.libArtistsCountFmt, followedArtists.size),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = colors.textPrimary,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 6.dp),
+                            )
+                        }
+
+                        items(followedArtists, key = { "followed_art_${it.artistId}" }) { artist ->
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 16.dp)
+                                    .liquidGlassCard(cornerRadius = 20.dp, elevation = 4.dp)
+                                    .clickable { onOpenArtist(artist.artistId) }
+                                    .testTag("followed_artist_${artist.artistId}"),
+                                shape = RoundedCornerShape(20.dp),
+                                color = Color.Transparent,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(CircleShape)
+                                            .background(colors.surfaceElevated)
+                                            .border(1.dp, colors.divider, CircleShape),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        if (artist.thumbnailUrl.isNotBlank()) {
+                                            AsyncImage(
+                                                model = artist.thumbnailUrl,
+                                                contentDescription = artist.name,
+                                                contentScale = ContentScale.Crop,
+                                                modifier = Modifier.fillMaxSize(),
+                                            )
+                                        } else {
+                                            Icon(Icons.Filled.Person, contentDescription = null, tint = colors.accent)
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = artist.name,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.textPrimary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Text(
+                                            text = artist.subscribers?.takeIf { it.isNotBlank() } ?: s.artistNoun,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onUnfollowArtist(artist.artistId) },
+                                        modifier = Modifier.size(48.dp).testTag("unfollow_artist_${artist.artistId}"),
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.PersonRemove,
+                                            contentDescription = s.followingArtist,
+                                            tint = colors.textSecondary,
+                                        )
                                     }
                                 }
                             }
@@ -692,9 +850,9 @@ private fun EmptyLibraryCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(20.dp)
-            .border(1.dp, colors.divider, RoundedCornerShape(22.dp)),
+            .liquidGlassCard(cornerRadius = 22.dp),
         shape = RoundedCornerShape(22.dp),
-        color = colors.surface,
+        color = Color.Transparent,
     ) {
         Column(
             modifier = Modifier.padding(24.dp),

@@ -1,6 +1,7 @@
 package app.orbitune.ui.components
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -43,6 +44,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
@@ -59,7 +61,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -88,8 +92,8 @@ enum class MainTab(
 }
 
 /**
- * Liquid Glass Floating Hotbar with a metallic silver-glass pill indicator that smoothly
- * slides between active tabs on tap or horizontal drag.
+ * iOS 26-inspired Liquid Glass Floating Hotbar with an elastic droplet pill
+ * that smoothly morphs & slides across tabs on tap or horizontal drag.
  */
 @Composable
 fun FloatingHotbar(
@@ -99,23 +103,36 @@ fun FloatingHotbar(
 ) {
     val colors = LocalOrbiTuneColors.current
     val s = LocalAppStrings.current
+    val haptics = LocalHapticFeedback.current
     val tabs = MainTab.entries
     val selectedIndex = selectedTab.ordinal.coerceIn(0, tabs.lastIndex)
+
+    val dropletStretch = remember { Animatable(1f) }
+    LaunchedEffect(selectedTab) {
+        dropletStretch.snapTo(1.14f)
+        dropletStretch.animateTo(
+            targetValue = 1f,
+            animationSpec = spring(
+                dampingRatio = 0.56f,
+                stiffness = Spring.StiffnessMediumLow,
+            ),
+        )
+    }
 
     val outerGlassGradient = if (colors.isLight) {
         Brush.verticalGradient(
             colors = listOf(
-                Color(0xF5FFFFFF),
-                Color(0xECF0F4FA),
-                Color(0xE2E2E9F4),
+                Color(0xE8FFFFFF),
+                Color(0xD8F2F6FC),
+                Color(0xDEE6EEF9),
             ),
         )
     } else {
         Brush.verticalGradient(
             colors = listOf(
-                Color(0xEB1B212E),
-                Color(0xE00F131C),
-                Color(0xEB090C12),
+                Color(0xD81D2433),
+                Color(0xCC111621),
+                Color(0xDA0B0E16),
             ),
         )
     }
@@ -123,30 +140,30 @@ fun FloatingHotbar(
     val outerRimBrush = Brush.linearGradient(
         colors = if (colors.isLight) {
             listOf(
-                Color.White.copy(alpha = 0.96f),
-                Color(0xFFCCD7E8).copy(alpha = 0.78f),
-                Color(0xFFAEC0D8).copy(alpha = 0.62f),
-                Color.White.copy(alpha = 0.88f),
+                Color.White,
+                colors.accent.copy(alpha = 0.30f),
+                Color(0xFFB6C7E0).copy(alpha = 0.68f),
+                Color.White.copy(alpha = 0.94f),
             )
         } else {
             listOf(
-                Color(0xFFDCEBFF).copy(alpha = 0.48f),
-                Color(0xFF9EB4D2).copy(alpha = 0.22f),
-                Color(0xFF6B7B94).copy(alpha = 0.14f),
-                Color(0xFFDCEBFF).copy(alpha = 0.34f),
+                Color(0xFFF0F6FF).copy(alpha = 0.56f),
+                colors.accent.copy(alpha = 0.36f),
+                Color(0xFF7286A8).copy(alpha = 0.22f),
+                Color(0xFFDCEBFF).copy(alpha = 0.42f),
             )
         },
         start = Offset(0f, 0f),
-        end = Offset(700f, 220f),
+        end = Offset(720f, 220f),
     )
 
-    val silverPillGradient = if (colors.isLight) {
+    val dropletGradient = if (colors.isLight) {
         Brush.linearGradient(
             colors = listOf(
                 Color(0xFFFFFFFF),
-                Color(0xFFE6EDF7),
-                Color(0xFFC9D5E6),
-                Color(0xFFF4F7FC),
+                Color(0xFFEBF2FC),
+                colors.accentSoft.copy(alpha = 0.85f),
+                Color(0xFFF6FAFF),
             ),
             start = Offset(0f, 0f),
             end = Offset(240f, 180f),
@@ -154,28 +171,28 @@ fun FloatingHotbar(
     } else {
         Brush.linearGradient(
             colors = listOf(
-                Color(0x88EDF4FF),
-                Color(0x5CDCEBFF),
-                Color(0x3D9FB4D2),
-                Color(0x6BE4EEFC),
+                Color(0x7CF4F8FF),
+                colors.accent.copy(alpha = 0.34f),
+                Color(0x3D9CB4D8),
+                Color(0x64E4EEFC),
             ),
             start = Offset(0f, 0f),
             end = Offset(240f, 180f),
         )
     }
 
-    val silverPillBorder = Brush.linearGradient(
+    val dropletBorder = Brush.linearGradient(
         colors = if (colors.isLight) {
             listOf(
                 Color.White,
-                Color(0xFFB4C3D8),
-                Color(0xFFF6F9FD),
+                colors.accent.copy(alpha = 0.42f),
+                Color(0xFFF8FBFF),
             )
         } else {
             listOf(
-                Color(0xFFF2F7FF).copy(alpha = 0.88f),
-                Color(0xFFB6D2FF).copy(alpha = 0.42f),
-                Color(0xFFDCEBFF).copy(alpha = 0.68f),
+                Color(0xFFF6FAFF).copy(alpha = 0.92f),
+                colors.accent.copy(alpha = 0.52f),
+                Color(0xFFDCEBFF).copy(alpha = 0.72f),
             )
         },
         start = Offset(0f, 0f),
@@ -194,34 +211,34 @@ fun FloatingHotbar(
                 .widthIn(max = 520.dp)
                 .fillMaxWidth()
                 .shadow(
-                    elevation = if (colors.isLight) 18.dp else 14.dp,
-                    shape = RoundedCornerShape(32.dp),
-                    ambientColor = Color(0x448CA0B8),
-                    spotColor = Color(0x448CA0B8),
+                    elevation = if (colors.isLight) 20.dp else 14.dp,
+                    shape = RoundedCornerShape(34.dp),
+                    ambientColor = if (colors.isLight) Color(0x467E96B8) else Color(0x55000000),
+                    spotColor = if (colors.isLight) Color(0x467E96B8) else Color(0x55000000),
                 )
-                .clip(RoundedCornerShape(32.dp))
+                .clip(RoundedCornerShape(34.dp))
                 .background(outerGlassGradient)
                 .border(
-                    width = 1.1.dp,
+                    width = 1.15.dp,
                     brush = outerRimBrush,
-                    shape = RoundedCornerShape(32.dp),
+                    shape = RoundedCornerShape(34.dp),
                 )
                 .drawBehind {
-                    // Subtle refractive specular streak across the top glass edge
+                    // iOS 26 specular top edge shimmer
                     drawRoundRect(
                         brush = Brush.horizontalGradient(
                             listOf(
                                 Color.Transparent,
-                                Color.White.copy(alpha = if (colors.isLight) 0.72f else 0.28f),
+                                Color.White.copy(alpha = if (colors.isLight) 0.85f else 0.36f),
                                 Color.Transparent,
                             ),
                         ),
-                        topLeft = Offset(size.width * 0.12f, 1.5.dp.toPx()),
-                        size = Size(size.width * 0.76f, 1.4.dp.toPx()),
+                        topLeft = Offset(size.width * 0.10f, 1.5.dp.toPx()),
+                        size = Size(size.width * 0.80f, 1.4.dp.toPx()),
                         cornerRadius = CornerRadius(2f, 2f),
                     )
                 },
-            shape = RoundedCornerShape(32.dp),
+            shape = RoundedCornerShape(34.dp),
             color = Color.Transparent,
             shadowElevation = 0.dp,
         ) {
@@ -235,46 +252,51 @@ fun FloatingHotbar(
                 val indicatorOffsetDp by animateDpAsState(
                     targetValue = tabWidthDp * selectedIndex,
                     animationSpec = spring(
-                        dampingRatio = 0.76f,
+                        dampingRatio = 0.68f,
                         stiffness = Spring.StiffnessMediumLow,
                     ),
-                    label = "silver_glass_slide",
+                    label = "liquid_droplet_slide",
                 )
 
                 var dragX by remember { mutableFloatStateOf(0f) }
 
-                // Sliding Metallic Silver Liquid Glass Active Indicator
+                // Elastic Liquid Glass Droplet Indicator
                 Box(
                     modifier = Modifier
                         .offset(x = indicatorOffsetDp)
                         .width(tabWidthDp)
                         .height(54.dp)
                         .padding(horizontal = 1.dp)
+                        .graphicsLayer {
+                            val sx = dropletStretch.value
+                            val sy = 1f - ((sx - 1f) * 0.45f)
+                            scaleX = sx
+                            scaleY = sy
+                        }
                         .shadow(
-                            elevation = if (colors.isLight) 6.dp else 4.dp,
-                            shape = RoundedCornerShape(26.dp),
-                            ambientColor = Color(0x55A4B2C4),
-                            spotColor = Color(0x55A4B2C4),
+                            elevation = if (colors.isLight) 8.dp else 6.dp,
+                            shape = RoundedCornerShape(27.dp),
+                            ambientColor = colors.accent.copy(alpha = 0.28f),
+                            spotColor = colors.accent.copy(alpha = 0.28f),
                         )
-                        .clip(RoundedCornerShape(26.dp))
-                        .background(silverPillGradient)
+                        .clip(RoundedCornerShape(27.dp))
+                        .background(dropletGradient)
                         .border(
-                            width = 1.dp,
-                            brush = silverPillBorder,
-                            shape = RoundedCornerShape(26.dp),
+                            width = 1.1.dp,
+                            brush = dropletBorder,
+                            shape = RoundedCornerShape(27.dp),
                         )
                         .drawBehind {
-                            // Top inner silver-white glass gleam
                             drawRoundRect(
                                 brush = Brush.horizontalGradient(
                                     listOf(
                                         Color.Transparent,
-                                        Color.White.copy(alpha = if (colors.isLight) 0.90f else 0.55f),
+                                        Color.White.copy(alpha = if (colors.isLight) 0.94f else 0.60f),
                                         Color.Transparent,
                                     ),
                                 ),
-                                topLeft = Offset(size.width * 0.16f, 2.dp.toPx()),
-                                size = Size(size.width * 0.68f, 1.5.dp.toPx()),
+                                topLeft = Offset(size.width * 0.14f, 2.dp.toPx()),
+                                size = Size(size.width * 0.72f, 1.6.dp.toPx()),
                                 cornerRadius = CornerRadius(2f, 2f),
                             )
                         }
@@ -284,16 +306,17 @@ fun FloatingHotbar(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .pointerInput(tabs.size) {
+                        .pointerInput(tabs.size, selectedTab) {
                             detectHorizontalDragGestures(
                                 onDragStart = { start -> dragX = start.x },
-                                onHorizontalDrag = { change, dragAmount ->
+                                onHorizontalDrag = { change, _ ->
                                     change.consume()
                                     dragX = change.position.x.coerceIn(0f, size.width.toFloat())
                                     val targetIdx = ((dragX / size.width.toFloat()) * tabs.size)
                                         .toInt()
                                         .coerceIn(0, tabs.lastIndex)
                                     if (tabs[targetIdx] != selectedTab) {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onSelectTab(tabs[targetIdx])
                                     }
                                 },
@@ -306,15 +329,15 @@ fun FloatingHotbar(
                         val isSelected = tab == selectedTab
                         val contentColor by animateColorAsState(
                             targetValue = if (isSelected) {
-                                if (colors.isLight) Color(0xFF1A2434) else Color.White
+                                if (colors.isLight) Color(0xFF0E1B30) else Color.White
                             } else {
-                                if (colors.isLight) Color(0xFF566274) else Color(0xFFB3BCCB)
+                                if (colors.isLight) Color(0xFF536075) else Color(0xFFB4BED0)
                             },
                             animationSpec = tween(200),
                             label = "tab_color",
                         )
                         val iconScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.08f else 0.96f,
+                            targetValue = if (isSelected) 1.09f else 0.96f,
                             animationSpec = spring(
                                 dampingRatio = Spring.DampingRatioMediumBouncy,
                                 stiffness = Spring.StiffnessMedium,

@@ -31,20 +31,20 @@ data class OrbiTuneColors(
 
 val LocalOrbiTuneColors = staticCompositionLocalOf {
     OrbiTuneColors(
-        mode = AppThemeMode.DARK_ORIGINAL,
-        isLight = false,
-        background = DarkOrigBackground,
-        surface = DarkOrigSurface,
-        surfaceElevated = DarkOrigSurfaceElevated,
-        floatingBarSurface = DarkOrigFloatingBar,
-        floatingBarBorder = DarkOrigDivider,
-        textPrimary = DarkOrigTextPrimary,
-        textSecondary = DarkOrigTextSecondary,
-        divider = DarkOrigDivider,
-        accent = SilverBlueLight,
-        accentSoft = Color(0x2ADCEBFF),
+        mode = AppThemeMode.WHITE,
+        isLight = true,
+        background = WhiteBackground,
+        surface = WhiteSurface,
+        surfaceElevated = WhiteSurfaceElevated,
+        floatingBarSurface = WhiteFloatingBar,
+        floatingBarBorder = Color(0x365A7DB2),
+        textPrimary = WhiteTextPrimary,
+        textSecondary = WhiteTextSecondary,
+        divider = WhiteDivider,
+        accent = SilverBluePrimary,
+        accentSoft = SilverBlueSoft,
         silverBlueGlow = SilverBlueGlow,
-        logoForeground = Color(0xFFFFFFFF),
+        logoForeground = Color(0xFF0C1018),
     )
 }
 

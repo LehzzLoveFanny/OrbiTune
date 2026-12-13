@@ -146,7 +146,7 @@ class MainActivity : ComponentActivity() {
         handleWakeAlarmIntent(intent)
         setContent {
             val app = application as OrbiTuneApp
-            val themeMode by app.prefs.themeMode.collectAsStateWithLifecycle(initialValue = AppThemeMode.DARK_ORIGINAL)
+            val themeMode by app.prefs.themeMode.collectAsStateWithLifecycle(initialValue = AppThemeMode.WHITE)
             val nowPlayingConfig by app.prefs.nowPlayingConfig.collectAsStateWithLifecycle(initialValue = NowPlayingConfig())
             val appLanguage by app.currentLanguage.collectAsStateWithLifecycle()
             val strings by app.currentStrings.collectAsStateWithLifecycle()
@@ -292,6 +292,7 @@ private fun OrbiTuneRoot(
     val favorites by app.libraryRepository.favorites.collectAsStateWithLifecycle(initialValue = emptyList())
     val history by app.libraryRepository.history.collectAsStateWithLifecycle(initialValue = emptyList())
     val playlists by app.libraryRepository.playlists.collectAsStateWithLifecycle(initialValue = emptyList())
+    val followedArtists by app.libraryRepository.followedArtists.collectAsStateWithLifecycle(initialValue = emptyList())
     val searchHistory by app.libraryRepository.searchHistory.collectAsStateWithLifecycle(initialValue = emptyList())
     val listeningRecap by app.libraryRepository.listeningRecap.collectAsStateWithLifecycle(initialValue = RecapUiState())
 
@@ -368,6 +369,7 @@ private fun OrbiTuneRoot(
                     favorites = favorites,
                     history = history,
                     playlists = playlists,
+                    followedArtists = followedArtists,
                     searchHistory = searchHistory,
                     listeningRecap = listeningRecap,
                     currentMoments = currentMoments,
@@ -412,6 +414,7 @@ private fun OrbiTuneMainAppContent(
     favorites: List<Track>,
     history: List<Track>,
     playlists: List<app.orbitune.data.model.PlaylistUi>,
+    followedArtists: List<app.orbitune.data.model.FollowedArtist>,
     searchHistory: List<String>,
     listeningRecap: RecapUiState,
     currentMoments: List<app.orbitune.data.model.SongMoment>,
@@ -634,6 +637,8 @@ private fun OrbiTuneMainAppContent(
                                 onOpenAlbum = { navController.navigate(RouteAlbum(it)) },
                                 onLongClickTrack = openQuickActions,
                                 onCleanupDuplicates = ::runDuplicateCleanup,
+                                followedArtists = followedArtists,
+                                onUnfollowArtist = { id -> scope.launch { app.libraryRepository.unfollowArtist(id) } },
                             )
                         }
 
@@ -725,6 +730,7 @@ private fun OrbiTuneMainAppContent(
                                 favoriteIds = favoriteIds,
                                 onToggleFavorite = { app.playbackManager.toggleCurrentFavorite() },
                                 spectrumBands = spectrumBands,
+                                onOpenFloatingLyricsSettings = { navController.navigate(RouteSettingsLyrics) },
                             )
                         }
 
@@ -808,6 +814,7 @@ private fun OrbiTuneMainAppContent(
                                 onOpenPlaylist = { navController.navigate(RoutePlaylist(it)) },
                                 onOpenBrowse = { ep -> navController.navigate(RouteBrowse(ep.browseId, ep.params)) },
                                 onLongClickTrack = openQuickActions,
+                                libraryRepository = app.libraryRepository,
                             )
                         }
 
@@ -898,6 +905,15 @@ private fun OrbiTuneMainAppContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 playerState.currentTrack?.let { current ->
+                    val upcomingQueue = remember(playerState.queue, playerState.currentIndex) {
+                        if (playerState.currentIndex >= 0 && playerState.queue.size > playerState.currentIndex + 1) {
+                            (playerState.currentIndex + 1 until playerState.queue.size).map { idx ->
+                                idx to playerState.queue[idx]
+                            }
+                        } else {
+                            emptyList()
+                        }
+                    }
                     MiniPlayerBar(
                         track = current,
                         isPlaying = playerState.isPlaying,
@@ -909,6 +925,8 @@ private fun OrbiTuneMainAppContent(
                         onSkipNext = { app.playbackManager.skipNext() },
                         onSkipPrevious = { app.playbackManager.skipPrevious() },
                         onSwipeUp = { showNowPlaying = true },
+                        upcomingQueue = upcomingQueue,
+                        onJumpToQueueIndex = { idx -> app.playbackManager.jumpToQueueIndex(idx) },
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }

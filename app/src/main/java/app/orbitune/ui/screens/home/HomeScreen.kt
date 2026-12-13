@@ -70,6 +70,7 @@ import app.orbitune.ui.components.OrbiTuneLogoLoader
 import app.orbitune.ui.components.SectionHeader
 import app.orbitune.ui.components.YTItemCarouselCard
 import app.orbitune.ui.components.formatMillis
+import app.orbitune.ui.components.liquidGlassCard
 import app.orbitune.ui.theme.LocalOrbiTuneColors
 import app.orbitune.ui.theme.SilverBlueGlow
 import coil.compose.AsyncImage
@@ -232,15 +233,14 @@ fun HomeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp)
-                        .border(1.dp, colors.divider, RoundedCornerShape(22.dp))
-                        .clip(RoundedCornerShape(22.dp))
+                        .liquidGlassCard(cornerRadius = 22.dp, emphasized = true)
                         .combinedClickable(
                             onClick = onResumeSession,
                             onLongClick = { onLongClickTrack(pausedTrack) },
                         )
                         .testTag("home_continue_listening_card"),
                     shape = RoundedCornerShape(22.dp),
-                    color = colors.surface,
+                    color = Color.Transparent,
                 ) {
                     Row(
                         modifier = Modifier
@@ -310,16 +310,11 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 18.dp)
-                    .border(
-                        width = 1.dp,
-                        brush = Brush.linearGradient(listOf(SilverBlueGlow.copy(alpha = 0.55f), colors.divider)),
-                        shape = RoundedCornerShape(24.dp),
-                    )
-                    .clip(RoundedCornerShape(24.dp))
+                    .liquidGlassCard(cornerRadius = 24.dp, emphasized = true, highlighted = true)
                     .clickable { showRadioBuilder = true }
                     .testTag("home_radio_builder_card"),
                 shape = RoundedCornerShape(24.dp),
-                color = colors.accentSoft,
+                color = colors.accentSoft.copy(alpha = 0.55f),
             ) {
                 Row(
                     modifier = Modifier
@@ -395,14 +390,9 @@ fun HomeScreen(
                         val busy = loadingVibeKey == key
                         Surface(
                             shape = CircleShape,
-                            color = if (busy) colors.accentSoft else colors.surface,
+                            color = if (busy) colors.accentSoft else Color.Transparent,
                             modifier = Modifier
-                                .border(
-                                    width = 1.dp,
-                                    color = if (busy) colors.accent else colors.divider,
-                                    shape = CircleShape,
-                                )
-                                .clip(CircleShape)
+                                .liquidGlassCard(cornerRadius = 24.dp, highlighted = busy, elevation = 4.dp)
                                 .clickable(enabled = loadingVibeKey == null) {
                                     loadingVibeKey = key
                                     scope.launch {
@@ -575,12 +565,11 @@ fun HomeScreen(
                                     Surface(
                                         modifier = Modifier
                                             .width(188.dp)
-                                            .border(1.dp, colors.divider, RoundedCornerShape(20.dp))
-                                            .clip(RoundedCornerShape(20.dp))
+                                            .liquidGlassCard(cornerRadius = 20.dp)
                                             .clickable { onOpenPlaylist(chart.playlistId) }
                                             .testTag("chart_card_${chart.id}"),
                                         shape = RoundedCornerShape(20.dp),
-                                        color = colors.surface,
+                                        color = Color.Transparent,
                                     ) {
                                         Column(modifier = Modifier.padding(14.dp)) {
                                             Text(
@@ -675,11 +664,10 @@ fun HomeScreen(
                                     items(cat.items, key = { "mood_${cat.title}_${it.title}" }) { mood ->
                                         Surface(
                                             modifier = Modifier
-                                                .border(1.dp, colors.divider, RoundedCornerShape(16.dp))
-                                                .clip(RoundedCornerShape(16.dp))
+                                                .liquidGlassCard(cornerRadius = 16.dp, elevation = 4.dp)
                                                 .clickable { onOpenBrowse(mood.endpoint) },
                                             shape = RoundedCornerShape(16.dp),
-                                            color = colors.surface,
+                                            color = Color.Transparent,
                                         ) {
                                             Row(
                                                 modifier = Modifier.padding(end = 14.dp),

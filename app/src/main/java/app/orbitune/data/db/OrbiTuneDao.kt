@@ -158,3 +158,27 @@ interface SongMomentDao {
     @Query("DELETE FROM song_moments WHERE trackId = :trackId")
     suspend fun deleteForTrack(trackId: String)
 }
+
+@Dao
+interface FollowedArtistDao {
+    @Query("SELECT * FROM followed_artists ORDER BY followedAt DESC")
+    fun observeAll(): Flow<List<FollowedArtistEntity>>
+
+    @Query("SELECT * FROM followed_artists ORDER BY followedAt DESC")
+    suspend fun getAll(): List<FollowedArtistEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM followed_artists WHERE artistId = :artistId)")
+    fun observeIsFollowed(artistId: String): Flow<Boolean>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM followed_artists WHERE artistId = :artistId)")
+    suspend fun isFollowed(artistId: String): Boolean
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(artist: FollowedArtistEntity)
+
+    @Query("DELETE FROM followed_artists WHERE artistId = :artistId")
+    suspend fun deleteById(artistId: String)
+
+    @Query("DELETE FROM followed_artists")
+    suspend fun clearAll()
+}

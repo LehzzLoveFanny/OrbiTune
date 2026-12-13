@@ -303,6 +303,48 @@ data class AudioPlaybackConfig(
     val autoEqProfileEnabled: Boolean = true,
     val skipSilenceEnabled: Boolean = false,
     val loudnessLimiterEnabled: Boolean = false,
+    val autoPlayOnBluetoothConnect: Boolean = false,
+)
+
+enum class FloatingLyricsBgStyle {
+    DARK_GLASS,
+    LIGHT_GLASS,
+    ULTRA_CLEAR,
+    ACCENT_TINT,
+}
+
+enum class FloatingLyricsAlign {
+    LEFT,
+    CENTER,
+    RIGHT,
+}
+
+@Serializable
+data class FloatingLyricsConfig(
+    val enabled: Boolean = false,
+    val locked: Boolean = false,
+    val showInsideApp: Boolean = false,
+    val fontScale: Float = 1.0f,
+    val bgStyle: FloatingLyricsBgStyle = FloatingLyricsBgStyle.DARK_GLASS,
+    val opacity: Int = 84,
+    val textColorArgb: Long = 0xFFFFFFFFL,
+    val accentColorArgb: Long = 0xFF5D9CFFL,
+    val maxWidthDp: Int = 300,
+    val align: FloatingLyricsAlign = FloatingLyricsAlign.CENTER,
+    val showNextLine: Boolean = true,
+    val showTranslation: Boolean = true,
+    val showRomanization: Boolean = true,
+    val posXFraction: Float = 0.5f,
+    val posYFraction: Float = 0.16f,
+)
+
+@Serializable
+data class FollowedArtist(
+    val artistId: String,
+    val name: String,
+    val thumbnailUrl: String = "",
+    val subscribers: String? = null,
+    val followedAt: Long = System.currentTimeMillis(),
 )
 
 @Serializable
@@ -458,6 +500,7 @@ data class OrbiTuneBackup(
     val history: List<Track> = emptyList(),
     val playlists: List<BackupPlaylist> = emptyList(),
     val searchHistory: List<String> = emptyList(),
+    val followedArtists: List<FollowedArtist> = emptyList(),
 )
 
 sealed class BrowseTarget {

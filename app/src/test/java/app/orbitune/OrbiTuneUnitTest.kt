@@ -1,6 +1,7 @@
 package app.orbitune
 
 import app.orbitune.core.LyricsTranslator
+import app.orbitune.core.YouTubeClientManager
 import app.orbitune.data.db.LibraryRepository
 import app.orbitune.data.db.ListeningStatEntity
 import app.orbitune.data.model.AmbientSoundscapeState
@@ -10,6 +11,9 @@ import app.orbitune.data.model.AudioQuality
 import app.orbitune.data.model.AudioRouteType
 import app.orbitune.data.model.BackupPlaylist
 import app.orbitune.data.model.DeviceEqProfile
+import app.orbitune.data.model.FloatingLyricsAlign
+import app.orbitune.data.model.FloatingLyricsBgStyle
+import app.orbitune.data.model.FloatingLyricsConfig
 import app.orbitune.data.model.LandscapeLyricsSide
 import app.orbitune.data.model.LyricLineUi
 import app.orbitune.data.model.LyricsRenderEngine
@@ -54,6 +58,7 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -618,6 +623,199 @@ class OrbiTuneUnitTest {
         }
         assertEquals(AppIconVariant.DEFAULT, AppIconVariant.fromId(null))
         assertEquals(AppIconVariant.DEFAULT, AppIconVariant.fromId("unknown_icon"))
+    }
+
+    @Test
+    fun floatingLyricsConfigAndBluetoothAutoPlay_serializeAndDefaultProperly() {
+        val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
+
+        val defaultFloating = FloatingLyricsConfig()
+        assertFalse(defaultFloating.enabled)
+        assertFalse(defaultFloating.locked)
+        assertEquals(FloatingLyricsBgStyle.DARK_GLASS, defaultFloating.bgStyle)
+        assertEquals(FloatingLyricsAlign.CENTER, defaultFloating.align)
+
+        val customFloating = FloatingLyricsConfig(
+            enabled = true,
+            locked = true,
+            showInsideApp = true,
+            fontScale = 1.25f,
+            bgStyle = FloatingLyricsBgStyle.LIGHT_GLASS,
+            opacity = 92,
+            textColorArgb = 0xFF101216L,
+            accentColorArgb = 0xFF34C759L,
+            maxWidthDp = 320,
+            align = FloatingLyricsAlign.LEFT,
+            showNextLine = false,
+            showTranslation = true,
+            showRomanization = false,
+            posXFraction = 0.25f,
+            posYFraction = 0.65f,
+        )
+        assertEquals(customFloating, json.decodeFromString<FloatingLyricsConfig>(json.encodeToString(customFloating)))
+
+        val defaultPlayback = AudioPlaybackConfig()
+        assertFalse(defaultPlayback.autoPlayOnBluetoothConnect)
+        val btPlayback = defaultPlayback.copy(autoPlayOnBluetoothConnect = true)
+        assertEquals(btPlayback, json.decodeFromString<AudioPlaybackConfig>(json.encodeToString(btPlayback)))
+    }
+
+    @Test
+    fun playlistFallbackParser_parsesTwoColumnBrowseAndContinuationSafely() {
+        val browseJson = """
+        {
+          "contents": {
+            "twoColumnBrowseResultsRenderer": {
+              "tabs": [{
+                "tabRenderer": {
+                  "content": {
+                    "sectionListRenderer": {
+                      "contents": [{
+                        "musicResponsiveHeaderRenderer": {
+                          "title": { "runs": [{ "text": "Midnight Vibes" }] },
+                          "subtitle": { "runs": [{ "text": "Playlist" }, { "text": " • " }, { "text": "2026" }] },
+                          "secondSubtitle": { "runs": [{ "text": "2 songs" }] },
+                          "straplineTextOne": {
+                            "runs": [{
+                              "text": "OrbiTune Curator",
+                              "navigationEndpoint": { "browseEndpoint": { "browseId": "UCcurator1" } }
+                            }]
+                          },
+                          "thumbnail": {
+                            "musicThumbnailRenderer": {
+                              "thumbnail": {
+                                "thumbnails": [{ "url": "https://example.com/pl_cover.jpg", "width": 544, "height": 544 }]
+                              }
+                            }
+                          }
+                        }
+                      }]
+                    }
+                  }
+                }
+              }],
+              "secondaryContents": {
+                "sectionListRenderer": {
+                  "contents": [{
+                    "musicPlaylistShelfRenderer": {
+                      "contents": [{
+                        "musicResponsiveListItemRenderer": {
+                          "overlay": {
+                            "musicItemThumbnailOverlayRenderer": {
+                              "content": {
+                                "musicPlayButtonRenderer": {
+                                  "playNavigationEndpoint": {
+                                    "watchEndpoint": { "videoId": "vid001" }
+                                  }
+                                }
+                              }
+                            }
+                          },
+                          "thumbnail": {
+                            "musicThumbnailRenderer": {
+                              "thumbnail": {
+                                "thumbnails": [{ "url": "https://example.com/s1.jpg", "width": 226, "height": 226 }]
+                              }
+                            }
+                          },
+                          "flexColumns": [
+                            {
+                              "musicResponsiveListItemFlexColumnRenderer": {
+                                "text": {
+                                  "runs": [{
+                                    "text": "Silver Horizon",
+                                    "navigationEndpoint": { "watchEndpoint": { "videoId": "vid001" } }
+                                  }]
+                                }
+                              }
+                            },
+                            {
+                              "musicResponsiveListItemFlexColumnRenderer": {
+                                "text": {
+                                  "runs": [{
+                                    "text": "Luna Nova",
+                                    "navigationEndpoint": { "browseEndpoint": { "browseId": "UCartist1" } }
+                                  }]
+                                }
+                              }
+                            }
+                          ],
+                          "fixedColumns": [
+                            {
+                              "musicResponsiveListItemFixedColumnRenderer": {
+                                "text": { "runs": [{ "text": "3:45" }] }
+                              }
+                            }
+                          ]
+                        }
+                      }],
+                      "continuations": [{
+                        "nextContinuationData": { "continuation": "CONT_TOKEN_123" }
+                      }]
+                    }
+                  }]
+                }
+              }
+            }
+          }
+        }
+        """.trimIndent()
+
+        val parsed = YouTubeClientManager.parsePlaylistBrowseJson("VLPLtest123", browseJson)
+        assertNotNull(parsed)
+        assertEquals("PLtest123", parsed!!.playlist.id)
+        assertEquals("Midnight Vibes", parsed.playlist.title)
+        assertEquals("OrbiTune Curator", parsed.playlist.author?.name)
+        assertEquals(1, parsed.songs.size)
+        assertEquals("vid001", parsed.songs.first().id)
+        assertEquals("Silver Horizon", parsed.songs.first().title)
+        assertEquals(225, parsed.songs.first().duration)
+        assertEquals("CONT_TOKEN_123", parsed.songsContinuation)
+
+        val contJson = """
+        {
+          "continuationContents": {
+            "musicPlaylistShelfContinuation": {
+              "contents": [{
+                "musicResponsiveListItemRenderer": {
+                  "flexColumns": [
+                    {
+                      "musicResponsiveListItemFlexColumnRenderer": {
+                        "text": {
+                          "runs": [{
+                            "text": "Echoes in Glass",
+                            "navigationEndpoint": { "watchEndpoint": { "videoId": "vid002" } }
+                          }]
+                        }
+                      }
+                    },
+                    {
+                      "musicResponsiveListItemFlexColumnRenderer": {
+                        "text": { "runs": [{ "text": "Astra" }] }
+                      }
+                    }
+                  ],
+                  "fixedColumns": [
+                    {
+                      "musicResponsiveListItemFixedColumnRenderer": {
+                        "text": { "runs": [{ "text": "4:05" }] }
+                      }
+                    }
+                  ]
+                }
+              }]
+            }
+          }
+        }
+        """.trimIndent()
+
+        val contParsed = YouTubeClientManager.parsePlaylistContinuationJson(contJson)
+        assertNotNull(contParsed)
+        assertEquals(1, contParsed!!.songs.size)
+        assertEquals("vid002", contParsed.songs.first().id)
+        assertEquals("Echoes in Glass", contParsed.songs.first().title)
+        assertEquals(245, contParsed.songs.first().duration)
+        assertNull(contParsed.continuation)
     }
 }
 

@@ -17,8 +17,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SearchHistoryEntity::class,
         ListeningStatEntity::class,
         SongMomentEntity::class,
+        FollowedArtistEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class OrbiTuneDatabase : RoomDatabase() {
@@ -28,6 +29,7 @@ abstract class OrbiTuneDatabase : RoomDatabase() {
     abstract fun searchHistoryDao(): SearchHistoryDao
     abstract fun listeningStatDao(): ListeningStatDao
     abstract fun songMomentDao(): SongMomentDao
+    abstract fun followedArtistDao(): FollowedArtistDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -67,13 +69,29 @@ abstract class OrbiTuneDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS followed_artists (
+                        artistId TEXT NOT NULL PRIMARY KEY,
+                        name TEXT NOT NULL,
+                        thumbnailUrl TEXT NOT NULL,
+                        subscribers TEXT,
+                        followedAt INTEGER NOT NULL
+                    )
+                    """.trimIndent(),
+                )
+            }
+        }
+
         fun create(context: Context): OrbiTuneDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 OrbiTuneDatabase::class.java,
                 "orbitune_library.db",
             )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
     }

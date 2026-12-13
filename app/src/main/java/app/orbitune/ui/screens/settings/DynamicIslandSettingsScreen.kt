@@ -43,6 +43,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Layers
+import androidx.compose.material.icons.filled.Lyrics
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Restore
@@ -97,6 +98,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.orbitune.R
 import app.orbitune.data.model.LyricsState
 import app.orbitune.data.prefs.OrbiTunePreferences
+import app.orbitune.i18n.LocalAppStrings
 import app.orbitune.overlay.ButtonStyle
 import app.orbitune.overlay.CardLayout
 import app.orbitune.overlay.CoverPalette
@@ -163,8 +165,10 @@ fun DynamicIslandSettingsScreen(
     favoriteIds: Set<String> = emptySet(),
     onToggleFavorite: () -> Unit = {},
     spectrumBands: List<Float> = emptyList(),
+    onOpenFloatingLyricsSettings: () -> Unit = {},
 ) {
     val colors = LocalOrbiTuneColors.current
+    val s = LocalAppStrings.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -547,6 +551,25 @@ fun DynamicIslandSettingsScreen(
                         )
                     }
                 }
+            }
+        }
+
+        item {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, colors.divider, RoundedCornerShape(22.dp)),
+                shape = RoundedCornerShape(22.dp),
+                color = colors.surface,
+            ) {
+                CustomizerTriggerRow(
+                    icon = Icons.Filled.Lyrics,
+                    iconTint = Color(0xFF0A84FF),
+                    title = s.floatingLyricsShortcutTitle,
+                    currentValue = s.openAction,
+                    testTag = "di_open_floating_lyrics_settings",
+                    onClick = onOpenFloatingLyricsSettings,
+                )
             }
         }
 
